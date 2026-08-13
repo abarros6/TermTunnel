@@ -11,6 +11,9 @@ node_modules/
 # OS
 .DS_Store
 
+# Local rollback breadcrumb (not for commit)
+.rollback
+
 # Editor
 .vscode/
 .idea/
