@@ -10,8 +10,23 @@ iPhone/Android (Safari/Chrome PWA + xterm.js) → WebSocket → Node.js server �
 
 ## Architecture
 
-- **server.js** — ESM Node.js. Express serves `public/` as static files. A `ws` WebSocketServer on `/ws` spawns a local pty via `node-pty`, then execs into a tmux session for persistence. PTY output is buffered and flushed every 16ms to reduce WebSocket message rate. Also exposes `/api/peers` (Tailscale peer discovery, probes each peer for a running TermTunnel instance) and `/api/sessions` (lists tmux sessions).
-- **public/index.html** — Single-page PWA. No build step. Loads xterm.js from CDN. Contains the connect screen (with tmux session picker), xterm terminal, custom 3-page keyboard, floating status pill, settings panel, and clipboard buttons.
+- **server.js** — ESM Node.js entry point (~30 lines). Wires up Express static serving, the `lib/routes.js` API router, and the `lib/wsHandler.js` WebSocket handler.
+- **lib/tmux.js** — All tmux interaction: path/keybind detection, session helpers (`hasSession`, `listSessions`, `killSession`, zoom state), and `isValidSessionName()` / `buildAttachCommand()`. Every tmux call here uses `execFileSync` (no shell), and session names are validated against a strict charset (`^[A-Za-z0-9_.-]{1,64}$`) before use anywhere — including before being typed into the pty in `buildAttachCommand()`, since typed keystrokes can't be shell-escaped after the fact. This validation is a security boundary: it's what closed a command-injection hole where a crafted `?session=` WS query param used to reach `execSync` string interpolation and a live shell prompt directly.
+- **lib/routes.js** — REST API: `/health`, `/api/version`, `/api/check-update`, `/api/peers` (Tailscale peer discovery, probes each peer for a running TermTunnel instance), `/api/sessions` (list/kill tmux sessions).
+- **lib/wsHandler.js** — Per-connection WS handler. Spawns a local pty via `node-pty`, execs into a tmux session for persistence via `lib/tmux.js`, buffers PTY output and flushes every 16ms to reduce WebSocket message rate.
+- **public/index.html** — Single-page PWA shell. No build step. Loads xterm.js from CDN. Contains the connect screen (with tmux session picker), xterm terminal, custom 3-page keyboard, floating status pill, and settings panel.
+- **public/app.js** — Slim entry point; imports the modules below for their side effects (each wires its own DOM listeners on import).
+- **public/js/** — Frontend logic as native ES modules (no bundler, loaded directly by the browser):
+  - `ws-io.js` — owns the live WebSocket reference; raw `sendData`/`sendMsg`.
+  - `terminal.js` — xterm.js instance, fit/resize handling.
+  - `connection.js` — connect/reconnect/backoff, status dot, reconnect toast, connect overlay.
+  - `scroll.js` — scroll-mode toggle + the touch-drag scroll pill (drives tmux copy mode).
+  - `keyboard.js` — the custom on-screen keyboard, its toolbar, and the toolbar's long-press popups.
+  - `session-picker.js` — connect-overlay session list (fetch/select/kill/create) and the initial connect.
+  - `settings-panel.js` — settings UI, version/update check, reconnect/switch-session actions.
+  - `settings-store.js` — localStorage persistence for settings and last-used connection.
+  - `perf.js` — dev-only input-latency instrumentation, off by default. Enable with `?perf=1` (persists to `localStorage.termtunnel_perf`) to log pointerdown→pressed-class, pointerdown→dispatch-done, and send→terminal-output timings to the console. Every call is a single boolean check when disabled, so it's safe to leave inline in the keyboard hot path.
+  - A few of these import each other cyclically (e.g. `terminal.js` ↔ `keyboard.js`, `connection.js` ↔ `scroll.js`) — safe here because every cross-module call happens inside a deferred event-handler callback, never at a module's own top level, and the exported names involved are all `function` declarations (hoisted before any module body evaluates) rather than `const` bindings.
 - **public/manifest.json** — PWA manifest for standalone display and home screen install.
 - **public/sw.js** — Unregister stub. Replaces a previous caching service worker. Clears all caches from old installs and unregisters itself. Does nothing for new installs.
 - **setup.sh** — One-shot setup script for new machines. Installs Xcode CLI tools, Homebrew, Node.js, tmux, npm deps, launchd service. Prints connection info at the end.

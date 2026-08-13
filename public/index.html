@@ -44,7 +44,7 @@
         <div class="field" id="field-session">
           <label>Session</label>
           <div id="session-list" class="session-list"></div>
-          <input type="text" id="inp-session-new" class="d-none" placeholder="new session name" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" style="margin-top:8px">
+          <input type="text" id="inp-session-new" class="d-none" placeholder="new session name" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" pattern="[A-Za-z0-9_.\-]{1,64}" maxlength="64" style="margin-top:8px">
         </div>
 
         <button id="connect-btn" disabled>CONNECT</button>

@@ -1,0 +1,344 @@
+// Custom on-screen keyboard: 3 pages (QWERTY, 123, symbols), sticky Ctrl/Shift,
+// key-repeat, nearest-key hit testing, the toolbar above it, and the toolbar's
+// long-press popup menus.
+import { sendData } from './ws-io.js';
+import { scheduleFit } from './terminal.js';
+import { getScrollMode, setScrollMode } from './scroll.js';
+import { markStart, checkpoint } from './perf.js';
+
+const kbKeyboard   = document.getElementById('kb-keyboard');
+const kbToolbar    = document.getElementById('kb-toolbar');
+const kbCtrlKey    = document.getElementById('kb-ctrl');
+const kbCtrlNumKey = document.getElementById('kb-ctrl-num');
+const kbCtrlSymKey = document.getElementById('kb-ctrl-sym');
+const kbShiftKey   = document.getElementById('kb-shift');
+
+const kbState = {
+  toolbarOpen: false,
+  keyboardOpen: false,
+  ctrlActive: false,
+  shiftActive: false,
+};
+
+const statusBar = document.getElementById('status-bar');
+
+function applyKbState() {
+  const showToolbar = kbState.toolbarOpen || kbState.keyboardOpen;
+
+  // Read layout before writes to avoid interleaved reflows
+  const targetH = kbState.keyboardOpen ? kbKeyboard.scrollHeight : 0;
+
+  // Batch all DOM writes
+  document.documentElement.style.setProperty('--kb-actual-h', targetH + 'px');
+  document.documentElement.style.setProperty('--toolbar-visible-h', showToolbar ? 'var(--toolbar-h)' : '0px');
+  kbKeyboard.classList.toggle('open', kbState.keyboardOpen);
+  kbToolbar.classList.toggle('open', showToolbar);
+  statusBar.classList.toggle('pill-hidden', kbState.keyboardOpen);
+}
+
+// Refit terminal after keyboard transition completes
+kbKeyboard.addEventListener('transitionend', () => { invalidateKeyCache(); scheduleFit(); });
+
+// Tap-outside collapses toolbar (only when toolbar open, keyboard closed)
+// Excludes terminal-wrap — the terminal tap handler manages that case
+document.addEventListener('pointerdown', (e) => {
+  if (!kbState.toolbarOpen || kbState.keyboardOpen) return;
+  const termWrapEl = document.getElementById('terminal-wrap');
+  if (!kbToolbar.contains(e.target) && !termWrapEl.contains(e.target)) {
+    kbState.toolbarOpen = false;
+    applyKbState();
+  }
+});
+
+// Tap terminal to open/dismiss keyboard
+{
+  const termWrap = document.getElementById('terminal-wrap');
+  const connectOverlayEl = document.getElementById('connect-overlay');
+  let termTap = null;
+
+  termWrap.addEventListener('touchstart', (e) => {
+    if (!connectOverlayEl.classList.contains('hidden')) return;
+    const t = e.changedTouches[0];
+    termTap = { x: t.clientX, y: t.clientY, time: Date.now(), moved: false };
+  }, { passive: true, capture: true });
+
+  termWrap.addEventListener('touchmove', (e) => {
+    if (!termTap) return;
+    const t = e.changedTouches[0];
+    if (Math.hypot(t.clientX - termTap.x, t.clientY - termTap.y) > 8) termTap.moved = true;
+  }, { passive: true, capture: true });
+
+  termWrap.addEventListener('touchend', (e) => {
+    if (!termTap) return;
+    const { moved, time } = termTap;
+    termTap = null;
+    if (moved || Date.now() - time > 300) return;
+    const open = !kbState.keyboardOpen;
+    kbState.keyboardOpen = open;
+    kbState.toolbarOpen  = open;
+    if (open && getScrollMode()) setScrollMode(false);
+    applyKbState();
+  }, { passive: true, capture: true });
+}
+
+// Page swap helpers
+const KB_PAGES = ['kb-page-qwerty', 'kb-page-num', 'kb-page-sym'];
+function showKbPage(id) {
+  KB_PAGES.forEach(p => document.getElementById(p).classList.toggle('active', p === id));
+  invalidateKeyCache();
+}
+
+document.getElementById('kb-123-btn').addEventListener('pointerdown', (e) => {
+  e.stopPropagation(); showKbPage('kb-page-num');
+});
+document.getElementById('kb-sym-btn').addEventListener('pointerdown', (e) => {
+  e.stopPropagation(); showKbPage('kb-page-sym');
+});
+document.getElementById('kb-123-from-sym-btn').addEventListener('pointerdown', (e) => {
+  e.stopPropagation(); showKbPage('kb-page-num');
+});
+document.getElementById('kb-abc-btn').addEventListener('pointerdown', (e) => {
+  e.stopPropagation(); showKbPage('kb-page-qwerty');
+});
+document.getElementById('kb-abc-from-sym-btn').addEventListener('pointerdown', (e) => {
+  e.stopPropagation(); showKbPage('kb-page-qwerty');
+});
+
+// Sticky Ctrl — single tap toggles modifier
+const allCtrlKeys = [kbCtrlKey, kbCtrlNumKey, kbCtrlSymKey];
+function toggleCtrl() {
+  kbState.ctrlActive = !kbState.ctrlActive;
+  allCtrlKeys.forEach(k => k.classList.toggle('active', kbState.ctrlActive));
+}
+function clearCtrl() {
+  kbState.ctrlActive = false;
+  allCtrlKeys.forEach(k => k.classList.remove('active'));
+}
+
+allCtrlKeys.forEach(k => {
+  k.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    toggleCtrl();
+  });
+});
+
+// Sticky Shift — single class toggle instead of mutating 27 key labels
+const kbQwertyPage = document.getElementById('kb-page-qwerty');
+kbShiftKey.addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  kbState.shiftActive = !kbState.shiftActive;
+  kbShiftKey.classList.toggle('active', kbState.shiftActive);
+  kbQwertyPage.classList.toggle('shifted', kbState.shiftActive);
+});
+
+// Key repeat state (for hold-to-repeat keys like ⌫)
+let kbRepeatDelay = null;
+let kbRepeatInterval = null;
+function kbStopRepeat() {
+  clearTimeout(kbRepeatDelay);
+  clearInterval(kbRepeatInterval);
+  kbRepeatDelay = kbRepeatInterval = null;
+}
+document.addEventListener('pointerup',     kbStopRepeat);
+document.addEventListener('pointercancel', kbStopRepeat);
+
+// ── Nearest-key hit testing ───────────────────────────────
+let kbKeyCache = null; // { pageId: string, keys: [{el, cx, cy}] }
+
+export function invalidateKeyCache() { kbKeyCache = null; }
+
+function findNearestKey(x, y) {
+  const activePage = kbKeyboard.querySelector('.kb-page.active');
+  if (!activePage) return null;
+  if (kbKeyCache?.pageId !== activePage.id) {
+    const all = Array.from(activePage.querySelectorAll('.kb-key')).map(el => {
+      const r = el.getBoundingClientRect();
+      const isData = el.hasAttribute('data-char') || el.hasAttribute('data-send');
+      return { el, r, isData, cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
+    });
+    kbKeyCache = { pageId: activePage.id, all };
+  }
+  // Exact rect hit across ALL keys — non-data keys (ctrl, shift, page buttons) return null
+  // so their own handlers take over uninterrupted
+  for (const k of kbKeyCache.all) {
+    const r = k.r;
+    if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
+      return k.isData ? k.el : null;
+    }
+  }
+  // Fallback: nearest center for taps in the gaps between keys (data keys only)
+  let nearest = null, minDist = Infinity;
+  for (const k of kbKeyCache.all) {
+    if (!k.isData) continue;
+    const d = (x - k.cx) ** 2 + (y - k.cy) ** 2;
+    if (d < minDist) { minDist = d; nearest = k.el; }
+  }
+  return nearest;
+}
+
+// Shared dispatch logic
+function kbDispatch(key) {
+  let payload;
+  if (key.dataset.char !== undefined) {
+    const ch = kbState.shiftActive ? key.dataset.char.toUpperCase() : key.dataset.char;
+    if (kbState.ctrlActive) {
+      payload = String.fromCharCode(ch.toLowerCase().charCodeAt(0) - 96);
+      clearCtrl();
+    } else {
+      payload = ch;
+    }
+    if (kbState.shiftActive) {
+      kbState.shiftActive = false;
+      kbShiftKey.classList.remove('active');
+      kbQwertyPage.classList.remove('shifted');
+    }
+  } else {
+    payload = key.dataset.send;
+  }
+  sendData(payload);
+}
+
+// Hot path: identify key → immediate pressed state → resolve & send.
+// Ctrl/Shift/page-nav buttons never reach here — their own pointerdown
+// handlers (registered above) call stopPropagation() first.
+function isDataKey(el) {
+  return el != null && (el.dataset.char !== undefined || el.dataset.send !== undefined);
+}
+
+function pressKey(key, e) {
+  key.setPointerCapture?.(e.pointerId);
+  key.classList.add('pressed');
+
+  const release = () => {
+    key.classList.remove('pressed');
+    kbStopRepeat();
+    if (key.hasPointerCapture?.(e.pointerId)) {
+      try { key.releasePointerCapture(e.pointerId); } catch {}
+    }
+  };
+  key.addEventListener('pointerup', release, { once: true });
+  key.addEventListener('pointercancel', release, { once: true });
+}
+
+kbKeyboard.addEventListener('pointerdown', (e) => {
+  const t0 = markStart();
+
+  // Fast path: the pointer landed directly on a real key element — no rect
+  // math needed. Fall back to the cached nearest-key lookup only for taps
+  // that miss every key (the gap between them).
+  let key = e.target.closest('.kb-key');
+  if (!isDataKey(key)) key = findNearestKey(e.clientX, e.clientY);
+  if (!isDataKey(key)) return;
+
+  e.preventDefault(); // block iOS text selection, callout, and system highlight
+
+  pressKey(key, e);
+  checkpoint(t0, 'pressed-class');
+
+  kbDispatch(key);
+  checkpoint(t0, 'dispatch-done');
+
+  if (key.hasAttribute('data-repeat')) {
+    kbStopRepeat();
+    kbRepeatDelay = setTimeout(() => {
+      kbRepeatInterval = setInterval(() => sendData(key.dataset.send), 80);
+    }, 320);
+  }
+}, { passive: false });
+
+// Toolbar key dispatch (data-lp buttons manage their own long-press gesture
+// below and are skipped here)
+kbToolbar.addEventListener('pointerdown', (e) => {
+  const key = e.target.closest('[data-send]');
+  if (!key || key.hasAttribute('data-lp')) return;
+  e.stopPropagation();
+  pressKey(key, e);
+  sendData(key.dataset.send);
+}, { passive: true });
+
+// ── Toolbar long-press system ─────────────────────────────
+const tbPopup   = document.getElementById('tb-popup');
+let tbLpTimer   = null;
+let tbLpActive  = false;
+let tbLpItems   = [];
+let tbLpHigh    = null;
+
+const TB_MENUS = {
+  'tb-esc': [
+    { label: '^\\  SIGQUIT',       send: '\x1c' },
+    { label: 'Alt+.  last arg',    send: '\x1b.' },
+  ],
+};
+
+function openTbPopup(btn, items) {
+  tbLpItems = items;
+  tbPopup.innerHTML = items.map((item, i) =>
+    `<div class="tp-item" data-idx="${i}">${item.label}</div>`
+  ).join('');
+
+  const rect = btn.getBoundingClientRect();
+  const popupW = 200;
+  let left = rect.left + rect.width / 2 - popupW / 2;
+  left = Math.max(8, Math.min(left, window.innerWidth - popupW - 8));
+  const bottom = window.innerHeight - rect.top + 6;
+
+  tbPopup.style.cssText = `left:${left}px;bottom:${bottom}px;width:${popupW}px`;
+  tbLpActive = true;
+  tbPopup.classList.add('open');
+}
+
+export function closeTbPopup() {
+  tbLpActive = false;
+  tbPopup.classList.remove('open');
+  if (tbLpHigh) { tbLpHigh.classList.remove('highlighted'); tbLpHigh = null; }
+}
+
+function highlightTbAt(x, y) {
+  const el = document.elementFromPoint(x, y);
+  const item = el?.closest('.tp-item') || null;
+  if (item === tbLpHigh) return;
+  if (tbLpHigh) tbLpHigh.classList.remove('highlighted');
+  tbLpHigh = item;
+  if (tbLpHigh) tbLpHigh.classList.add('highlighted');
+}
+
+// Wire up long-press on each data-lp toolbar button
+kbToolbar.querySelectorAll('[data-lp]').forEach(btn => {
+  btn.addEventListener('touchstart', (e) => {
+    btn.classList.add('pressed'); // immediate feedback, independent of the long-press timer
+    tbLpTimer = setTimeout(() => {
+      const menu = TB_MENUS[btn.id];
+      if (menu) openTbPopup(btn, menu);
+    }, 400);
+  }, { passive: true });
+
+  btn.addEventListener('touchmove', (e) => {
+    if (!tbLpActive) return;
+    const t = e.touches[0];
+    highlightTbAt(t.clientX, t.clientY);
+  }, { passive: true });
+
+  btn.addEventListener('touchend', (e) => {
+    btn.classList.remove('pressed');
+    clearTimeout(tbLpTimer);
+    if (tbLpActive) {
+      const payload = tbLpItems[parseInt(tbLpHigh?.dataset.idx, 10)]?.send;
+      closeTbPopup();
+      if (payload !== undefined) sendData(payload);
+    } else {
+      // Short tap — send the button's own payload
+      sendData(btn.dataset.send);
+    }
+  });
+
+  btn.addEventListener('touchcancel', () => {
+    btn.classList.remove('pressed');
+    clearTimeout(tbLpTimer);
+    closeTbPopup();
+  });
+});
+
+// Tap outside closes the popup
+document.addEventListener('pointerdown', (e) => {
+  if (tbLpActive && !tbPopup.contains(e.target)) closeTbPopup();
+});

@@ -248,7 +248,6 @@
       transition: border-color 0.15s, color 0.15s;
     }
     .sa-btn:active { border-color: var(--green); color: var(--green); }
-    .sa-btn.flash { border-color: var(--blue); color: var(--blue); }
 
     /* ── Terminal Container ── */
     #terminal-wrap {
@@ -683,7 +682,12 @@
       user-select: none;
       transition: background 0.08s, border-color 0.08s, color 0.08s;
     }
-    .kb-key:active { background: #2a3a52; }
+    /* .pressed is set/cleared explicitly in JS on pointerdown/up so the flash
+       is immediate — it overrides the transition above with a more specific
+       selector. :active is kept as a harmless fallback (e.g. mouse testing). */
+    .kb-key:active,
+    .kb-key.pressed { background: #2a3a52; }
+    .kb-key.pressed { transition: none; }
 
     .kb-key-wide   { flex: 0 0 14vw; }
     .kb-key-return {
@@ -694,7 +698,9 @@
       border-color: rgba(0,255,159,0.3);
       box-shadow: inset 0 1px 0 rgba(0,255,159,0.12), 0 0 8px rgba(0,255,159,0.06);
     }
-    .kb-key-return:active { background: rgba(0,255,159,0.22); }
+    .kb-key-return:active,
+    .kb-key-return.pressed { background: rgba(0,255,159,0.22); }
+    .kb-key-return.pressed { transition: none; }
 
     .kb-key-space  { flex: 1; }
     .kb-key-ctrl  { flex: 0 0 12vw; font-size: 11px; }
@@ -704,7 +710,9 @@
     #kb-page-qwerty.shifted .kb-key[data-char] { text-transform: uppercase; }
 
     .kb-key-mode { flex: 0 0 12vw; font-size: 11px; color: var(--blue); }
-    .kb-key-mode:active { border-color: var(--blue); color: var(--blue); }
+    .kb-key-mode:active,
+    .kb-key-mode.pressed { border-color: var(--blue); color: var(--blue); }
+    .kb-key-mode.pressed { transition: none; }
 
     /* Shift-style action key — used in the #+= / 123 toggle row */
     .kb-key-sym-nav {
@@ -713,7 +721,9 @@
       background: #141d28;
       color: var(--dim);
     }
-    .kb-key-sym-nav:active { background: #1c2a3a; color: var(--text); }
+    .kb-key-sym-nav:active,
+    .kb-key-sym-nav.pressed { background: #1c2a3a; color: var(--text); }
+    .kb-key-sym-nav.pressed { transition: none; }
 
     .kb-mod { color: var(--dim); }
     .kb-mod.active {
@@ -776,18 +786,24 @@
       user-select: none;
       transition: color 0.08s, background 0.08s;
     }
-    .tb-key:active { color: var(--green); background: rgba(0,255,159,0.06); }
+    .tb-key:active,
+    .tb-key.pressed { color: var(--green); background: rgba(0,255,159,0.06); }
+    .tb-key.pressed { transition: none; }
 
 .tb-esc { color: rgba(255, 68, 68, 0.7); }
-    .tb-esc:active { color: var(--red); }
+    .tb-esc:active,
+    .tb-esc.pressed { color: var(--red); }
     .kb-key-del { color: rgba(255, 68, 68, 0.7); }
-    .kb-key-del:active { color: var(--red); }
+    .kb-key-del:active,
+    .kb-key-del.pressed { color: var(--red); }
     .tb-arrow {
       font-size: 16px;
       border-left: 1px solid var(--border);
       color: var(--blue);
     }
-    .tb-arrow:active { color: #fff; background: rgba(92,207,230,0.2); }
+    .tb-arrow:active,
+    .tb-arrow.pressed { color: #fff; background: rgba(92,207,230,0.2); }
+    .tb-arrow.pressed { transition: none; }
     .tb-arrow-h > span { display: inline-block; transform: rotate(90deg); }
 
     /* ── Toolbar Long-Press Popup ── */

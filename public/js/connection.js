@@ -1,0 +1,185 @@
+// WebSocket connection lifecycle: connect/reconnect/backoff, status dot,
+// reconnect toast, the connect overlay, and background/foreground handling.
+import { getWs, setWs } from './ws-io.js';
+import { term, doFit } from './terminal.js';
+import { setScrollMode } from './scroll.js';
+import { loadSettings, loadConn } from './settings-store.js';
+import { noteReceive } from './perf.js';
+
+const MAX_RECONNECT = 5;
+const RECONNECT_CAP = 15000;
+
+const ORIGIN_HOST = window.location.hostname;
+const ORIGIN_PORT = window.location.port || '3000';
+
+let reconnectAttempts = 0;
+let reconnectTimer = null;
+let wasConnected = false; // tracks if we've ever reached 'connected' state
+let keybinds = {}; // updated on connect from server
+
+export function getKeybinds() {
+  return keybinds;
+}
+
+export function wasEverConnected() {
+  return wasConnected;
+}
+
+// ── Status dot ───────────────────────────────────────────
+const dot = document.getElementById('status-dot');
+export function setStatus(state) {
+  dot.className = state || '';
+}
+
+const scrollBtn = document.getElementById('scroll-btn');
+
+function applyKeybinds(kb) {
+  keybinds = kb;
+  document.querySelectorAll('[data-tmux-cmd]').forEach(el => {
+    const seq = kb[el.dataset.tmuxCmd];
+    if (seq !== undefined) el.dataset.send = seq;
+  });
+}
+
+// ── Reconnect toast ───────────────────────────────────────
+const reconnectToast = document.getElementById('reconnect-toast');
+function showReconnectToast(msg) {
+  reconnectToast.textContent = msg;
+  reconnectToast.classList.add('visible');
+}
+function hideReconnectToast() {
+  reconnectToast.classList.remove('visible');
+}
+
+// ── Overlay helpers ───────────────────────────────────────
+export function showOverlay() {
+  clearTimeout(reconnectTimer);
+  reconnectAttempts = 0;
+  setError('');
+  document.getElementById('connect-overlay').classList.remove('hidden');
+}
+export function hideOverlay() {
+  document.getElementById('connect-overlay').classList.add('hidden');
+}
+export function setError(msg) {
+  document.getElementById('connect-error').textContent = msg;
+}
+
+// ── WebSocket connection ──────────────────────────────────
+export function connect(session = 'termtunnel') {
+  clearTimeout(reconnectTimer);
+  const prevWs = getWs();
+  if (prevWs) { prevWs.onclose = null; prevWs.close(); setWs(null); }
+
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const url = `${proto}//${ORIGIN_HOST}:${ORIGIN_PORT}/ws?session=${encodeURIComponent(session)}`;
+
+  setStatus('connecting');
+  setError('');
+
+  let ws;
+  try {
+    ws = new WebSocket(url);
+    setWs(ws);
+  } catch (e) {
+    setError('Invalid host/port');
+    setStatus('error');
+    return;
+  }
+
+  ws.onopen = () => {
+    reconnectAttempts = 0;
+  };
+
+  ws.onmessage = (ev) => {
+    let msg;
+    try { msg = JSON.parse(ev.data); } catch { return; }
+
+    if (msg.type === 'data') {
+      const decoded = decodeURIComponent(escape(atob(msg.data)));
+      noteReceive();
+      term.write(decoded);
+    } else if (msg.type === 'status') {
+      if (msg.data === 'connected') {
+        wasConnected = true;
+        if (msg.keybinds) applyKeybinds(msg.keybinds);
+        setError('');
+        hideOverlay();
+        hideReconnectToast();
+        setStatus('connected');
+        doFit();
+        term.focus();
+        scrollBtn.classList.remove('d-none');
+      } else if (msg.data === 'disconnected') {
+        if (getWs()) getWs().onclose = null;
+        setStatus('idle');
+        setScrollMode(false);
+        scrollBtn.classList.add('d-none');
+        scheduleReconnect();
+      }
+    } else if (msg.type === 'error') {
+      setError(msg.data);
+      setStatus('error');
+      term.writeln(`\r\n\x1b[31m[error] ${msg.data}\x1b[0m`);
+    }
+  };
+
+  ws.onerror = () => {
+    setStatus('error');
+  };
+
+  ws.onclose = () => {
+    setStatus('error');
+    scheduleReconnect();
+  };
+}
+
+// Reset backoff state and connect — used for user-initiated (re)connects.
+export function reconnect(session = 'termtunnel') {
+  reconnectAttempts = 0;
+  connect(session);
+}
+
+// Cleanly tear down the socket without triggering auto-reconnect — used when
+// the user explicitly switches sessions.
+export function disconnect() {
+  const ws = getWs();
+  if (ws) { ws.onclose = null; ws.close(); setWs(null); }
+  wasConnected = false;
+  setStatus('idle');
+}
+
+// ── Auto-reconnect ────────────────────────────────────────
+function scheduleReconnect() {
+  if (!document.getElementById('connect-overlay').classList.contains('hidden')) return;
+  const s = loadSettings();
+  if (!s.autoReconnect) return;
+  if (reconnectAttempts >= MAX_RECONNECT) {
+    hideReconnectToast();
+    showOverlay();
+    return;
+  }
+  const delay = Math.min(1000 * Math.pow(2, reconnectAttempts), RECONNECT_CAP);
+  reconnectAttempts++;
+  showReconnectToast(`Reconnecting ${reconnectAttempts}/${MAX_RECONNECT}…`);
+  setStatus('connecting');
+  reconnectTimer = setTimeout(() => {
+    const { session } = loadConn();
+    connect(session || 'termtunnel');
+  }, delay);
+}
+
+// ── Background / foreground handling ─────────────────────
+// When iOS backgrounds the app the WebSocket is likely killed.
+// When the user returns, silently reconnect without showing the overlay.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && wasConnected) {
+    const ws = getWs();
+    if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
+      clearTimeout(reconnectTimer);
+      reconnectAttempts = 0;
+      const { session } = loadConn();
+      connect(session || 'termtunnel');
+    }
+  }
+});
