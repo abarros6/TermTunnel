@@ -1,7 +1,7 @@
 // xterm.js terminal instance, fit/resize handling, and keyboard input wiring.
 import { loadSettings } from './settings-store.js';
 import { getWs, sendData, sendMsg } from './ws-io.js';
-import { invalidateKeyCache } from './keyboard.js';
+import { invalidateKeyCache, isCtrlActive, consumeCtrl } from './keyboard.js';
 
 const settings = loadSettings();
 
@@ -42,9 +42,28 @@ export const fitAddon = new FitAddon.FitAddon();
 term.loadAddon(fitAddon);
 term.open(document.getElementById('terminal'));
 
-// Suppress iOS native keyboard — we'll drive input from a custom keyboard
+// xterm's hidden helper textarea is what actually receives keystrokes — by
+// default we set inputmode="none" so focusing it (on terminal tap) doesn't
+// pop the OS keyboard, since the custom on-screen keyboard drives input
+// instead. When "Native Keyboard" is on in settings, setNativeInputMode(true)
+// removes that so the device's own keyboard takes over.
 const xtermTextarea = document.querySelector('.xterm-helper-textarea');
-if (xtermTextarea) xtermTextarea.setAttribute('inputmode', 'none');
+if (xtermTextarea) {
+  xtermTextarea.setAttribute('autocorrect', 'off');
+  xtermTextarea.setAttribute('autocapitalize', 'off');
+  xtermTextarea.setAttribute('autocomplete', 'off');
+  xtermTextarea.setAttribute('spellcheck', 'false');
+}
+
+export function setNativeInputMode(enabled) {
+  if (!xtermTextarea) return;
+  if (enabled) xtermTextarea.removeAttribute('inputmode');
+  else xtermTextarea.setAttribute('inputmode', 'none');
+}
+setNativeInputMode(settings.nativeKeyboard);
+
+export function blurNativeInput() { xtermTextarea?.blur(); }
+export function focusNativeInput() { xtermTextarea?.focus(); }
 
 term.writeln('\x1b[32mTermTunnel\x1b[0m \x1b[2m— WebSocket SSH Bridge\x1b[0m');
 term.writeln('\x1b[2mEnter connection details to begin.\x1b[0m');
@@ -73,6 +92,15 @@ window.visualViewport?.addEventListener('resize', scheduleFit);
 window.addEventListener('resize', () => { invalidateKeyCache(); scheduleFit(); });
 
 // ── Terminal input → WebSocket ────────────────────────────
+// In native-keyboard mode, real keystrokes (incl. IME/autocomplete-inserted
+// text) arrive here instead of through the custom keyboard's own dispatch.
+// The sticky-Ctrl modifier lives in keyboard.js and applies to both paths:
+// a single letter typed while Ctrl is active becomes its control code.
 term.onData((data) => {
+  if (isCtrlActive() && data.length === 1 && /[a-zA-Z]/.test(data)) {
+    consumeCtrl();
+    sendData(String.fromCharCode(data.toLowerCase().charCodeAt(0) - 96));
+    return;
+  }
   sendData(data);
 });

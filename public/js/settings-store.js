@@ -8,6 +8,7 @@ export const defaultSettings = {
   cursorStyle: 'block',
   autoReconnect: true,
   kbFontSize: 22,
+  nativeKeyboard: false,
 };
 
 export function loadSettings() {
