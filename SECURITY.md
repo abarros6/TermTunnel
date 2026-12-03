@@ -12,6 +12,9 @@ TERMTUNNEL_ALLOWED_LOGINS=you@example.com
 
 Restart the service after changing `.env`: `launchctl kickstart -k gui/$(id -u)/com.termtunnel.server`.
 
+## Always on: browser request checks (`lib/origin.js`)
+A web page you visit can try to connect to TermTunnel from your own browser. Requests whose `Origin` does not match the `Host` are refused, and so are unfamiliar `Host` names (DNS rebinding). IP addresses, single-word machine names, `*.local` and `*.ts.net` work without setup. To use any other domain, set `TERMTUNNEL_ALLOWED_HOSTS=term.example.com` in `.env`.
+
 ## How the identity check works (`lib/access.js`)
 For every HTTP request and WebSocket upgrade it looks at the real socket address, not at headers a client could forge:
 - loopback client: allowed (processes on this machine), unless the request carries `Tailscale-*` or non-loopback `X-Forwarded-For` headers, which would mean a proxy is relaying a remote user;
