@@ -2,7 +2,7 @@
 // key-repeat, nearest-key hit testing, the toolbar above it, and the toolbar's
 // long-press popup menus.
 import { sendData } from './ws-io.js';
-import { scheduleFit, setNativeInputMode, blurNativeInput } from './terminal.js';
+import { scheduleFit, setNativeInputMode, blurNativeInput, isNativeInputFocused } from './terminal.js';
 import { getScrollMode, setScrollMode } from './scroll.js';
 import { markStart, checkpoint } from './perf.js';
 import { loadSettings } from './settings-store.js';
@@ -121,13 +121,23 @@ document.addEventListener('pointerdown', (e) => {
     const { moved, time } = termTap;
     termTap = null;
     if (moved || Date.now() - time > 300) return;
-    if (kbState.nativeMode) return; // OS keyboard follows focus; xterm handles that itself
+    if (kbState.nativeMode) {
+      // Mirror the custom grid's tap-to-toggle: the OS keyboard opens itself
+      // via xterm's own focus-on-tap, but closing it needs an explicit blur
+      // — tapping the terminal again while it's open does that. preventDefault
+      // stops the touch's compatibility click from immediately refocusing it.
+      if (isNativeInputFocused()) {
+        e.preventDefault();
+        blurNativeInput();
+      }
+      return;
+    }
     const open = !kbState.keyboardOpen;
     kbState.keyboardOpen = open;
     kbState.toolbarOpen  = open;
     if (open && getScrollMode()) setScrollMode(false);
     applyKbState();
-  }, { passive: true, capture: true });
+  }, { passive: false, capture: true });
 }
 
 // Page swap helpers

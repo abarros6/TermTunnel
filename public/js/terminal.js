@@ -64,6 +64,7 @@ setNativeInputMode(settings.nativeKeyboard);
 
 export function blurNativeInput() { xtermTextarea?.blur(); }
 export function focusNativeInput() { xtermTextarea?.focus(); }
+export function isNativeInputFocused() { return !!xtermTextarea && document.activeElement === xtermTextarea; }
 
 term.writeln('\x1b[32mTermTunnel\x1b[0m \x1b[2m— WebSocket SSH Bridge\x1b[0m');
 term.writeln('\x1b[2mEnter connection details to begin.\x1b[0m');
