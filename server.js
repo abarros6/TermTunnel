@@ -8,6 +8,7 @@ import * as tmux from './lib/tmux.js';
 import { createApiRouter } from './lib/routes.js';
 import { createWsHandler } from './lib/wsHandler.js';
 import { createAccessGuard, tailscaleWhois } from './lib/access.js';
+import { createOriginCheck } from './lib/origin.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -23,7 +24,10 @@ const guard = createAccessGuard(process.env.TERMTUNNEL_ALLOWED_LOGINS);
 console.log(`[TermTunnel] tmux prefix: ${JSON.stringify(tmux.keybinds.prefix)}, keybinds:`,
   Object.fromEntries(Object.entries(tmux.keybinds).map(([k, v]) => [k, JSON.stringify(v)])));
 
+const originCheck = createOriginCheck(process.env.TERMTUNNEL_ALLOWED_HOSTS);
+
 const app = express();
+app.use(originCheck.http);
 if (guard) app.use(guard.http);
 app.use(express.static(resolve(__dirname, 'public')));
 app.use(createApiRouter({ __dirname, port: PORT }));
@@ -32,7 +36,12 @@ const wsHandler = createWsHandler({ shell: SHELL });
 
 function startListener(host) {
   const server = createServer(app);
-  const wss = new WebSocketServer({ server, path: '/ws', verifyClient: guard ? (info, cb) => guard.verifyClient(info, cb) : undefined });
+  const verifyClient = (info, cb) => {
+    if (!originCheck.isAllowed(info.req)) return cb(false, 403, 'Forbidden');
+    if (guard) return guard.verifyClient(info, cb);
+    cb(true);
+  };
+  const wss = new WebSocketServer({ server, path: '/ws', verifyClient, maxPayload: 1 << 20 });
   wss.on('connection', wsHandler);
   // ws re-emits the HTTP server's errors on the wss; without a listener that would throw. The server's own
   // 'error' handler below deals with them.
