@@ -4,7 +4,7 @@ import { loadSettings, saveSettings, loadConn } from './settings-store.js';
 import { term, doFit } from './terminal.js';
 import { reconnect, disconnect, showOverlay, setStatus } from './connection.js';
 import { loadSessions } from './session-picker.js';
-import { closeTbPopup } from './keyboard.js';
+import { closeTbPopup, setNativeKeyboardMode } from './keyboard.js';
 
 const settings = loadSettings();
 document.documentElement.style.setProperty('--kb-font-size', settings.kbFontSize + 'px');
@@ -36,6 +36,7 @@ function openSettings() {
     btn.classList.toggle('active', btn.dataset.value === s.cursorStyle);
   });
   document.getElementById('set-reconnect').checked = s.autoReconnect;
+  document.getElementById('set-native-kb').checked = s.nativeKeyboard;
   backdrop.classList.add('open');
   panel.classList.add('open');
   fetchVersion();
@@ -98,6 +99,7 @@ function applySettings() {
     scrollback: parseInt(document.getElementById('set-scrollback').value, 10) || 2000,
     cursorStyle: document.querySelector('#set-cursor .seg-btn.active')?.dataset.value || 'block',
     autoReconnect: document.getElementById('set-reconnect').checked,
+    nativeKeyboard: document.getElementById('set-native-kb').checked,
   };
   saveSettings(s);
   document.documentElement.style.setProperty('--kb-font-size', s.kbFontSize + 'px');
@@ -106,5 +108,6 @@ function applySettings() {
     scrollback: s.scrollback,
     cursorStyle: s.cursorStyle,
   });
+  setNativeKeyboardMode(s.nativeKeyboard);
   doFit();
 }

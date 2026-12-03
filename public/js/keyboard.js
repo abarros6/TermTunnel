@@ -2,15 +2,18 @@
 // key-repeat, nearest-key hit testing, the toolbar above it, and the toolbar's
 // long-press popup menus.
 import { sendData } from './ws-io.js';
-import { scheduleFit } from './terminal.js';
+import { scheduleFit, setNativeInputMode, blurNativeInput, isNativeInputFocused } from './terminal.js';
 import { getScrollMode, setScrollMode } from './scroll.js';
 import { markStart, checkpoint } from './perf.js';
+import { loadSettings } from './settings-store.js';
 
 const kbKeyboard   = document.getElementById('kb-keyboard');
 const kbToolbar    = document.getElementById('kb-toolbar');
 const kbCtrlKey    = document.getElementById('kb-ctrl');
 const kbCtrlNumKey = document.getElementById('kb-ctrl-num');
 const kbCtrlSymKey = document.getElementById('kb-ctrl-sym');
+const kbTbCtrlKey  = document.getElementById('tb-ctrl');
+const kbTbShiftKey = document.getElementById('tb-shift');
 const kbShiftKey   = document.getElementById('kb-shift');
 
 const kbState = {
@@ -18,9 +21,19 @@ const kbState = {
   keyboardOpen: false,
   ctrlActive: false,
   shiftActive: false,
+  // Sticky toolbar Shift — distinct from shiftActive above (which capitalizes
+  // grid letter keys). This one modifies Tab/Arrow toolbar presses, since a
+  // real device keyboard's own Shift key already handles capitalization but
+  // has no way to reach the terminal's Shift+Tab (back-tab) or Shift+Arrow.
+  tbShiftActive: false,
+  // Native mode: the on-screen grid is hidden and the device's own keyboard
+  // drives input (see setNativeKeyboardMode below). Read once at load —
+  // settings-panel.js flips it live via the exported setter on toggle.
+  nativeMode: loadSettings().nativeKeyboard,
 };
 
 const statusBar = document.getElementById('status-bar');
+if (kbState.nativeMode) document.documentElement.classList.add('native-kb-mode');
 
 function applyKbState() {
   const showToolbar = kbState.toolbarOpen || kbState.keyboardOpen;
@@ -38,6 +51,41 @@ function applyKbState() {
 
 // Refit terminal after keyboard transition completes
 kbKeyboard.addEventListener('transitionend', () => { invalidateKeyCache(); scheduleFit(); });
+
+// ── Native keyboard mode ──────────────────────────────────
+// Swaps the drawn on-screen grid for the device's own keyboard. The toolbar
+// (Esc/Tab/Ctrl/arrows/hide) stays — it's the only way to reach terminal keys
+// a real keyboard doesn't have — but instead of tracking kbState.keyboardOpen
+// it tracks the OS keyboard's actual height via visualViewport, since we
+// don't control when it opens/closes.
+export function setNativeKeyboardMode(enabled) {
+  kbState.nativeMode = enabled;
+  document.documentElement.classList.toggle('native-kb-mode', enabled);
+  setNativeInputMode(enabled);
+  if (enabled) {
+    kbState.keyboardOpen = false;
+    kbState.toolbarOpen = false;
+    applyKbState();
+  } else {
+    document.documentElement.style.setProperty('--kb-actual-h', '0px');
+    document.documentElement.style.setProperty('--toolbar-visible-h', '0px');
+    kbToolbar.classList.remove('open');
+    statusBar.classList.remove('pill-hidden');
+  }
+}
+
+function updateNativeKbInset() {
+  if (!kbState.nativeMode) return;
+  const vv = window.visualViewport;
+  const kbHeight = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+  const open = kbHeight > 60; // ignore browser-chrome jitter below this
+  document.documentElement.style.setProperty('--kb-actual-h', open ? kbHeight + 'px' : '0px');
+  document.documentElement.style.setProperty('--toolbar-visible-h', open ? 'var(--toolbar-h)' : '0px');
+  kbToolbar.classList.toggle('open', open);
+  statusBar.classList.toggle('pill-hidden', open);
+}
+window.visualViewport?.addEventListener('resize', updateNativeKbInset);
+window.visualViewport?.addEventListener('scroll', updateNativeKbInset);
 
 // Tap-outside collapses toolbar (only when toolbar open, keyboard closed)
 // Excludes terminal-wrap — the terminal tap handler manages that case
@@ -73,12 +121,23 @@ document.addEventListener('pointerdown', (e) => {
     const { moved, time } = termTap;
     termTap = null;
     if (moved || Date.now() - time > 300) return;
+    if (kbState.nativeMode) {
+      // Mirror the custom grid's tap-to-toggle: the OS keyboard opens itself
+      // via xterm's own focus-on-tap, but closing it needs an explicit blur
+      // — tapping the terminal again while it's open does that. preventDefault
+      // stops the touch's compatibility click from immediately refocusing it.
+      if (isNativeInputFocused()) {
+        e.preventDefault();
+        blurNativeInput();
+      }
+      return;
+    }
     const open = !kbState.keyboardOpen;
     kbState.keyboardOpen = open;
     kbState.toolbarOpen  = open;
     if (open && getScrollMode()) setScrollMode(false);
     applyKbState();
-  }, { passive: true, capture: true });
+  }, { passive: false, capture: true });
 }
 
 // Page swap helpers
@@ -104,8 +163,9 @@ document.getElementById('kb-abc-from-sym-btn').addEventListener('pointerdown', (
   e.stopPropagation(); showKbPage('kb-page-qwerty');
 });
 
-// Sticky Ctrl — single tap toggles modifier
-const allCtrlKeys = [kbCtrlKey, kbCtrlNumKey, kbCtrlSymKey];
+// Sticky Ctrl — single tap toggles modifier. tb-ctrl (toolbar) is the one
+// reachable in native-keyboard mode; the other three live in the custom grid.
+const allCtrlKeys = [kbCtrlKey, kbCtrlNumKey, kbCtrlSymKey, kbTbCtrlKey];
 function toggleCtrl() {
   kbState.ctrlActive = !kbState.ctrlActive;
   allCtrlKeys.forEach(k => k.classList.toggle('active', kbState.ctrlActive));
@@ -115,12 +175,57 @@ function clearCtrl() {
   allCtrlKeys.forEach(k => k.classList.remove('active'));
 }
 
+// Consulted by terminal.js's term.onData() so Ctrl also applies to keystrokes
+// typed on the device's native keyboard, not just the custom grid.
+export function isCtrlActive() { return kbState.ctrlActive; }
+export function consumeCtrl() { clearCtrl(); }
+
 allCtrlKeys.forEach(k => {
   k.addEventListener('pointerdown', (e) => {
     e.stopPropagation();
     toggleCtrl();
   });
 });
+
+// Sticky toolbar Shift — single tap toggles. Consumed by resolveToolbarPayload
+// below; has no effect outside Tab/Arrow (there's no standard Shift+Esc, and
+// letter capitalization is the device keyboard's/grid's own Shift's job).
+function clearTbShift() {
+  kbState.tbShiftActive = false;
+  kbTbShiftKey.classList.remove('active');
+}
+kbTbShiftKey.addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  kbState.tbShiftActive = !kbState.tbShiftActive;
+  kbTbShiftKey.classList.toggle('active', kbState.tbShiftActive);
+});
+
+// xterm's extended-key encoding: ESC [ 1 ; <modifier> <letter>, where
+// modifier = 1 + shift(1) + alt(2) + ctrl(4). Only Tab and the four arrows
+// have well-defined Shift/Ctrl combos here — everything else passes through.
+const ARROW_LETTER = { '\x1b[A': 'A', '\x1b[B': 'B', '\x1b[C': 'C', '\x1b[D': 'D' };
+function resolveToolbarPayload(key) {
+  const raw = key.dataset.send;
+  const shift = kbState.tbShiftActive;
+  const ctrl = kbState.ctrlActive;
+  if (!shift && !ctrl) return raw;
+
+  if (key.id === 'tb-tab') {
+    if (!shift) return raw; // Ctrl+Tab has no standard escape — leave Ctrl sticky
+    clearTbShift();
+    return '\x1b[Z'; // back-tab
+  }
+
+  const letter = ARROW_LETTER[raw];
+  if (letter) {
+    const mod = 1 + (shift ? 1 : 0) + (ctrl ? 4 : 0);
+    if (shift) clearTbShift();
+    if (ctrl) clearCtrl();
+    return `\x1b[1;${mod}${letter}`;
+  }
+
+  return raw;
+}
 
 // Sticky Shift — single class toggle instead of mutating 27 key labels
 const kbQwertyPage = document.getElementById('kb-page-qwerty');
@@ -247,14 +352,23 @@ kbKeyboard.addEventListener('pointerdown', (e) => {
 }, { passive: false });
 
 // Toolbar key dispatch (data-lp buttons manage their own long-press gesture
-// below and are skipped here)
+// below and are skipped here; Ctrl has no data-send and is handled by its own
+// listener above). preventDefault keeps focus on xterm's hidden textarea so
+// tapping the toolbar doesn't dismiss the native keyboard mid-session.
 kbToolbar.addEventListener('pointerdown', (e) => {
   const key = e.target.closest('[data-send]');
   if (!key || key.hasAttribute('data-lp')) return;
+  e.preventDefault();
   e.stopPropagation();
   pressKey(key, e);
-  sendData(key.dataset.send);
-}, { passive: true });
+  sendData(resolveToolbarPayload(key));
+}, { passive: false });
+
+document.getElementById('tb-hide-kb').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  blurNativeInput();
+});
 
 // ── Toolbar long-press system ─────────────────────────────
 const tbPopup   = document.getElementById('tb-popup');

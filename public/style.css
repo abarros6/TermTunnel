@@ -652,6 +652,12 @@
     }
     #kb-keyboard.open { max-height: var(--kb-max-h); }
 
+    /* Native-keyboard mode: the device's own keyboard drives input, so the
+       drawn grid never shows. The toolbar (Esc/Tab/Ctrl/arrows/hide) stays. */
+    .native-kb-mode #kb-keyboard { display: none; }
+    #tb-hide-kb { display: none; }
+    .native-kb-mode #tb-hide-kb { display: block; }
+
     .kb-page { display: none; padding: 8px 3px env(safe-area-inset-bottom); }
     .kb-page.active { display: block; }
 
