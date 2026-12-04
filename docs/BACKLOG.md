@@ -20,7 +20,7 @@ Largest page asset: xterm.js from the CDN, 56 KB transferred, 223 ms. Local file
 |---|---|---|---|---|
 | 1 | 0 | Fresh install crashes on first connect (`posix_spawnp failed`) | Reproduced: `spawn-helper` installed without +x | done |
 | 2 | 1 | Send the first output chunk immediately, batch only bursts | Echo p50 17.3 -> 0.3-0.9 ms (p95 17.4 -> 0.4-1.4); `seq` 177-218 ms vs 178-237 ms before, 11-14 messages both | done |
-| 3 | 1 | Spawn tmux directly instead of typing `exec tmux` into a login shell | *(read)* wsHandler.js; check PATH and env stay the same | open |
+| 3 | 1 | Stop typing `exec tmux` into the shell | Now `shell -i -c`. Existing-session connect 53-56 -> 24-43 ms; new session no better (58-60 -> 62-67). Also fixed non-ASCII showing as `_` under a launchd-like env. PATH identical | done |
 | 4 | 1 | Async `tmux`, `git`, `tailscale` calls so they do not stall terminals | *(read)* execSync in routes.js, wsHandler resize | open |
 | 5 | 1 | Binary WebSocket frames instead of base64 JSON; WebGL renderer | *(read)* | open |
 | 6 | 1 | Bundle xterm and fonts locally | CDN asset is the slowest load | open |
@@ -38,5 +38,6 @@ Largest page asset: xterm.js from the CDN, 56 KB transferred, 223 ms. Local file
 ## Needs me
 - Phone check of everything: Chrome on this Mac would not go narrower than 606 px.
 - Phone: type quickly and run a full-screen app (vim, htop); watch for flicker, since redraws can now arrive in two pieces.
+- After merging and restarting the service: check that accented letters and symbols display, and that your usual commands are found in a new session.
 - License: the public repo has none.
 - Secure-by-default binding changes behaviour for existing installs; confirm before item 15 does it.
