@@ -80,6 +80,13 @@ Reported: a little laggy. Server measured on loopback (60 messages, 12 runs): sc
 - Shell history is now scrolled on the phone (snapshot of 2000 lines over the terminal): by the pixel, no round trips after the first. Desktop checked only. Limits: output arriving meanwhile shows after returning; wide characters may not line up exactly; the first swipe waits one round trip.
 - Open (full-screen apps only): content moves in whole lines (about 17 px), not pixels; the DOM renderer redraws every row (item 5, WebGL, needs a download).
 
+## Claude Code
+Uses `"tui": "fullscreen"` here: alternate screen with SGR mouse, so swipes become wheel events (the local history view does not apply). Measured with 2.1.336 on loopback:
+- One wheel tick moves one line.
+- Wheel events now go straight into the pty. During a 30-step swipe the screen kept moving about 105 ms after the last step instead of 250-350 ms, longest stall 54 ms instead of 100-115 (2 x 12 runs each; one earlier run of the old path measured only 97 ms).
+- First movement is about 60 ms either way: Claude Code's own redraw (shell: about 25 ms).
+- Open: one step redraws in two parts about 17 ms apart (possible flicker); keyboard needs for Claude Code (newline, Esc twice, Shift+Tab) unchecked on a phone; copying text.
+
 ## Needs me
 - Scroll: where does it lag (shell history, or inside vim, Claude Code and the like)? Late to start, choppy, or keeps moving after you stop? Send the `scroll` and `network` lines after a few swipes.
 Keyboard feel (PR #13), on the iPhone after merging and restarting:

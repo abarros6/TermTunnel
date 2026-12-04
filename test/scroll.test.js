@@ -29,19 +29,35 @@ test('input is written immediately when not scrolled', () => {
   assert.equal(wrote, true);
 });
 
-test('full-screen apps get arrows, or wheel events when they use the mouse', async () => {
+test('full-screen apps get arrows when they do not use the mouse', async () => {
   const arrows = fakeTmux({ alternate: 1 });
   await createScroller('s', arrows.run).scroll(-2);
   assert.deepEqual(arrows.calls, ['send-keys -N 2 Down']);
-
-  const wheel = fakeTmux({ alternate: 1, mouse: 1 });
-  await createScroller('s', wheel.run).scroll(2);
-  assert.deepEqual(wheel.calls, ['send-keys -l \x1b[<64;1;1M\x1b[<64;1;1M']);
 });
 
 test('history is captured for the shell, not for full-screen apps', async () => {
   const run = (alternate) => async () => `${alternate} 40`;
   const capture = async (args) => args.join(' ');
-  assert.deepEqual(await createScroller('s', run(0), capture).history(), { text: 'capture-pane -p -e -t =s: -S -2000', rows: 40 });
-  assert.equal(await createScroller('s', run(1), capture).history(), null);
+  assert.deepEqual(await createScroller('s', run(0), { capture }).history(), { text: 'capture-pane -p -e -t =s: -S -2000', rows: 40 });
+  assert.equal(await createScroller('s', run(1), { capture }).history(), null);
+});
+
+test('mouse apps get wheel events straight to the pty, checking tmux once per second', async () => {
+  const t = fakeTmux({ alternate: 1, mouse: 1 });
+  let queries = 0;
+  let time = 0;
+  const written = [];
+  const run = (args) => { if (args[0] === 'display-message') queries++; return t.run(args); };
+  const s = createScroller('s', run, { write: (d) => written.push(d), now: () => time });
+  await s.scroll(2);
+  s.scroll(-1); // written at once, no tmux process
+  assert.deepEqual(written, ['\x1b[<64;2;2M\x1b[<64;2;2M', '\x1b[<65;2;2M']);
+  assert.equal(queries, 1);
+  time = 1001;
+  await s.scroll(1);
+  assert.equal(queries, 2);
+  s.input(() => {});
+  await s.scroll(1); // typing may have left the app, so ask again
+  assert.equal(queries, 3);
+  assert.deepEqual(t.calls, []);
 });
