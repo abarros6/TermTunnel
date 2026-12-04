@@ -69,7 +69,9 @@ Feel items:
 - Rollover: lifting an earlier finger no longer cancels a held ⌫; no pinch/pan/double-tap gestures on the keyboard, gaps included. Gesture cancellation is a guess about iOS; phone test needed.
 - Gap taps now go to the key with the closest edge (was closest centre: 14% of gap points at 393 px wide picked a farther key, e.g. 6 px from space typed `x`).
 - Held toolbar arrows repeat (they sent once before).
-- Shift and symbol-page behaviour, Native Keyboard mode: open.
+- Double-tap shift locks capitals; space on a number or symbol page returns to letters, as on iOS.
+- Not copied from iOS: auto-capitals, double-space period (both wrong for a shell). Slide from 123 to a key: open.
+- Native Keyboard mode: open.
 
 ## Needs me
 - Loop stopped after 13 iterations. Open items 16, 18 and 20 are best taken up after the phone testing below.

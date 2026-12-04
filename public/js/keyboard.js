@@ -9,6 +9,7 @@ import { latency } from './latency.js';
 import { showKeyPopup, hideKeyPopup } from './key-popup.js';
 import { createKeyRepeat } from './key-repeat.js';
 import { nearestByEdge } from './key-hit.js';
+import { createShift } from './shift.js';
 import { loadSettings } from './settings-store.js';
 
 const kbKeyboard   = document.getElementById('kb-keyboard');
@@ -24,8 +25,7 @@ const kbState = {
   toolbarOpen: false,
   keyboardOpen: false,
   ctrlActive: false,
-  shiftActive: false,
-  // Sticky toolbar Shift — distinct from shiftActive above (which capitalizes
+  // Sticky toolbar Shift — distinct from the grid Shift (shift.js, capitalizes
   // grid letter keys). This one modifies Tab/Arrow toolbar presses, since a
   // real device keyboard's own Shift key already handles capitalization but
   // has no way to reach the terminal's Shift+Tab (back-tab) or Shift+Arrow.
@@ -238,13 +238,19 @@ function resolveToolbarPayload(key) {
   return raw;
 }
 
-// Sticky Shift — single class toggle instead of mutating 27 key labels
+// Shift — class toggles instead of mutating 27 key labels
 const kbQwertyPage = document.getElementById('kb-page-qwerty');
+const shift = createShift();
+function applyShift() {
+  const on = shift.mode !== 'off';
+  kbShiftKey.classList.toggle('active', on);
+  kbShiftKey.classList.toggle('locked', shift.mode === 'locked');
+  kbQwertyPage.classList.toggle('shifted', on);
+}
 kbShiftKey.addEventListener('pointerdown', (e) => {
   e.stopPropagation();
-  kbState.shiftActive = !kbState.shiftActive;
-  kbShiftKey.classList.toggle('active', kbState.shiftActive);
-  kbQwertyPage.classList.toggle('shifted', kbState.shiftActive);
+  shift.tap();
+  applyShift();
 });
 
 // Key repeat state (for hold-to-repeat keys like ⌫)
@@ -286,22 +292,21 @@ function kbDispatch(key) {
   resetScroll();
   let payload;
   if (key.dataset.char !== undefined) {
-    const ch = kbState.shiftActive ? key.dataset.char.toUpperCase() : key.dataset.char;
+    const ch = shift.mode !== 'off' ? key.dataset.char.toUpperCase() : key.dataset.char;
     if (kbState.ctrlActive) {
       payload = String.fromCharCode(ch.toLowerCase().charCodeAt(0) - 96);
       clearCtrl();
     } else {
       payload = ch;
     }
-    if (kbState.shiftActive) {
-      kbState.shiftActive = false;
-      kbShiftKey.classList.remove('active');
-      kbQwertyPage.classList.remove('shifted');
-    }
+    shift.typed();
+    applyShift();
   } else {
     payload = key.dataset.send;
   }
   sendData(payload);
+  // As on iOS, a space typed on a number or symbol page returns to letters.
+  if (payload === ' ' && !kbQwertyPage.classList.contains('active')) showKbPage('kb-page-qwerty');
 }
 
 // Hot path: identify key → immediate pressed state → resolve & send.
@@ -313,7 +318,7 @@ function isDataKey(el) {
 
 function pressKey(key, e) {
   key.setPointerCapture?.(e.pointerId);
-  if (kbKeyboard.contains(key)) showKeyPopup(key, kbState.shiftActive, e.pointerId);
+  if (kbKeyboard.contains(key)) showKeyPopup(key, shift.mode !== 'off', e.pointerId);
   key.classList.add('pressed');
 
   const release = () => {

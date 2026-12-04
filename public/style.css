@@ -691,6 +691,8 @@
       background: rgba(0, 255, 159, 0.08);
     }
 
+.kb-key-shift.locked { background: var(--green); color: var(--bg); }
+
 .kb-footer {
       display: flex;
       justify-content: space-between;
