@@ -15,13 +15,15 @@ Status: `open`, `done`, `needs-me`. Evidence marked *(read)* comes from reading 
 
 Largest page asset: xterm.js from the CDN, 56 KB transferred, 223 ms. Local files take under 30 ms each.
 
+Connect times vary by 20+ ms between runs: compare medians of at least 12.
+
 ## Items
 | # | P | Item | Evidence | Status |
 |---|---|---|---|---|
 | 1 | 0 | Fresh install crashes on first connect (`posix_spawnp failed`) | Reproduced: `spawn-helper` installed without +x | done |
 | 2 | 1 | Send the first output chunk immediately, batch only bursts | Echo p50 17.3 -> 0.3-0.9 ms (p95 17.4 -> 0.4-1.4); `seq` 177-218 ms vs 178-237 ms before, 11-14 messages both | done |
-| 3 | 1 | Stop typing `exec tmux` into the shell | Now `shell -i -c`. Existing-session connect 53-56 -> 24-43 ms; new session no better (58-60 -> 62-67). Also fixed non-ASCII showing as `_` under a launchd-like env. PATH identical | done |
-| 4 | 1 | Async `tmux`, `git`, `tailscale` calls so they do not stall terminals | *(read)* execSync in routes.js, wsHandler resize | open |
+| 3 | 1 | Stop typing `exec tmux` into the shell | Now `shell -i -c`. CORRECTED: no speed gain. Medians over 2x12 runs: new session 60 -> 65 ms, existing 57 -> 66-71 ms (an earlier 24-43 ms reading was noise). Also fixed non-ASCII showing as `_` under a launchd-like env. PATH identical | done |
+| 4 | 1 | Async `tmux`, `git`, `tailscale` calls so they do not stall terminals | Worst stall: update check 370 -> 1.9 ms, version 32 -> 1.8 ms. `tailscale` path not exercised | done |
 | 5 | 1 | Binary WebSocket frames instead of base64 JSON; WebGL renderer | *(read)* | open |
 | 6 | 1 | Bundle xterm and fonts locally | CDN asset is the slowest load | open |
 | 7 | 2 | Swipe-to-scroll with momentum, replacing the scroll pill | *(read)* scroll.js sends one message per line | open |
@@ -29,13 +31,15 @@ Largest page asset: xterm.js from the CDN, 56 KB transferred, 223 ms. Local file
 | 9 | 3 | Long-press `Esc` uses touch events, may dismiss native keyboard | *(read)* noted in CLAUDE.md | open |
 | 10 | 4 | Heartbeat to detect dead sockets | *(read)* none exists | open |
 | 11 | 4 | Flow control for output floods | *(read)* | open |
-| 12 | 4 | Clean up `tt_ph_*` sessions; "kill session" likely leaves windows alive | *(read)* grouped sessions share windows | open |
+| 12 | 4 | Clean up `tt_ph_*` sessions; "kill session" likely leaves windows alive | Reproduced: after DELETE, `tt_ph_<name>` and its window remain | open |
 | 13 | 4 | `can't find window: tt_ph_*` printed on disconnect | Seen in bench stderr | open |
 | 14 | 4 | `-t name` matches by prefix; use `=name` | *(read)* tmux.js | open |
 | 15 | 5 | One-command install, QR connect, `termtunnel` CLI, secure defaults, short README | README is 460 lines; default binds all interfaces with no login | open |
 | 16 | 6 | TypeScript, split keyboard.js, remove import cycles | *(read)* | open |
+| 17 | 4 | Update check says "0 commits behind" instead of up to date when local is ahead | Seen: `upToDate:false, behind:0` | open |
 
 ## Needs me
+- Keep the `shell -i -c` tmux launch? It costs about 5-14 ms per connect; the gains are no typed command on screen and the UTF-8 fix.
 - Phone check of everything: Chrome on this Mac would not go narrower than 606 px.
 - Phone: type quickly and run a full-screen app (vim, htop); watch for flicker, since redraws can now arrive in two pieces.
 - After merging and restarting the service: check that accented letters and symbols display, and that your usual commands are found in a new session.
