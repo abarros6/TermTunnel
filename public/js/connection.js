@@ -6,6 +6,7 @@ import { term, doFit } from './terminal.js';
 import { resetScroll } from './scroll.js';
 import { loadSettings, loadConn } from './settings-store.js';
 import { noteReceive } from './perf.js';
+import { latency } from './latency.js';
 
 const MAX_RECONNECT = 5;
 const RECONNECT_CAP = 15000;
@@ -119,10 +120,15 @@ export function connect(session = 'termtunnel') {
     let msg;
     try { msg = JSON.parse(ev.data); } catch { return; }
 
-    if (msg.type === 'data') {
+    if (msg.type === 'pong') {
+      latency.pong();
+    } else if (msg.type === 'data') {
       const decoded = decodeURIComponent(escape(atob(msg.data)));
       noteReceive();
-      term.write(decoded, () => onDrawn(decoded.length));
+      term.write(decoded, () => {
+        onDrawn(decoded.length);
+        requestAnimationFrame(() => latency.drawn()); // after it is painted
+      });
     } else if (msg.type === 'status') {
       if (msg.data === 'connected') {
         wasConnected = true;
