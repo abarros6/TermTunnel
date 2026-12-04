@@ -31,15 +31,19 @@ Connect times vary by 20+ ms between runs: compare medians of at least 12.
 | 9 | 3 | Long-press `Esc` uses touch events, may dismiss native keyboard | *(read)* noted in CLAUDE.md | open |
 | 10 | 4 | Heartbeat to detect dead sockets | *(read)* none exists | open |
 | 11 | 4 | Flow control for output floods | *(read)* | open |
-| 12 | 4 | Clean up `tt_ph_*` sessions; "kill session" likely leaves windows alive | Reproduced: after DELETE, `tt_ph_<name>` and its window remain | open |
-| 13 | 4 | `can't find window: tt_ph_*` printed on disconnect | Seen in bench stderr | open |
-| 14 | 4 | `-t name` matches by prefix; use `=name` | *(read)* tmux.js | open |
+| 12 | 4 | Clean up `tt_ph_*` sessions; "kill session" likely leaves windows alive | Reproduced: after DELETE, `tt_ph_<name>` and its window remain. Delete now removes both | done |
+| 13 | 4 | `can't find window: tt_ph_*` printed on disconnect | No longer appears since tmux calls became async (stderr captured) | done |
+| 14 | 4 | `-t name` matches by prefix; use `=name` | Reproduced: killing `tt-loop-pro` killed `tt-loop-project`. All targets now exact | done |
 | 15 | 5 | One-command install, QR connect, `termtunnel` CLI, secure defaults, short README | README is 460 lines; default binds all interfaces with no login | open |
 | 16 | 6 | TypeScript, split keyboard.js, remove import cycles | *(read)* | open |
 | 18 | 2 | ↓ button can appear after swiping down inside a full-screen app | *(read)* client only estimates position | open |
+| 19 | 4 | The × on a session kills it with one tap, no confirmation | Seen in browser | open |
+| 20 | 1 | One new-session connect took 4.9 s | Seen once in ~50 runs, cause unknown; 24 repeats were ~66 ms | open |
 | 17 | 4 | Update check says "0 commits behind" instead of up to date when local is ahead | Seen: `upToDate:false, behind:0` | open |
 
 ## Needs me
+- Should × ask for confirmation before killing a session (item 19)?
+- You may have leftover `tt_ph_*` sessions from earlier kills; check `tmux ls` (the loop will not touch them).
 - Phone: swipe scrolling. Speed, momentum feel, direction, tap-to-open-keyboard still working, and scrolling in vim/less/htop. The SCR button and scroll pill are gone.
 - OK to download these npm packages (registry.npmjs.org, unpacked sizes)? `@xterm/xterm@5.5.0` 2.4 MB and `@xterm/addon-fit@0.10.0` 14 KB (same versions now loaded from the CDN), `@fontsource/jetbrains-mono` 1.8 MB, and for item 5 `@xterm/addon-webgl@0.18.0` 576 KB.
 - Keep the `shell -i -c` tmux launch? It costs about 5-14 ms per connect; the gains are no typed command on screen and the UTF-8 fix.
