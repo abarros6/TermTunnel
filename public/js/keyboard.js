@@ -5,6 +5,7 @@ import { sendData } from './ws-io.js';
 import { scheduleFit, setNativeInputMode, blurNativeInput, isNativeInputFocused } from './terminal.js';
 import { resetScroll } from './scroll.js';
 import { markStart, checkpoint } from './perf.js';
+import { latency } from './latency.js';
 import { loadSettings } from './settings-store.js';
 
 const kbKeyboard   = document.getElementById('kb-keyboard');
@@ -342,6 +343,7 @@ kbKeyboard.addEventListener('pointerdown', (e) => {
   let key = e.target.closest('.kb-key');
   if (!isDataKey(key)) key = findNearestKey(e.clientX, e.clientY);
   if (!isDataKey(key)) return;
+  latency.tap(performance.now() - e.timeStamp);
 
   e.preventDefault(); // block iOS text selection, callout, and system highlight
 

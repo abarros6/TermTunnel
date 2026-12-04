@@ -4,6 +4,8 @@ import { loadSettings, saveSettings, loadConn } from './settings-store.js';
 import { term, doFit } from './terminal.js';
 import { reconnect, disconnect, showOverlay, setStatus } from './connection.js';
 import { loadSessions } from './session-picker.js';
+import { latency } from './latency.js';
+import { sendMsg } from './ws-io.js';
 import { closeTbPopup, setNativeKeyboardMode } from './keyboard.js';
 
 const settings = loadSettings();
@@ -40,6 +42,16 @@ function openSettings() {
   backdrop.classList.add('open');
   panel.classList.add('open');
   fetchVersion();
+  measureNetwork();
+}
+
+// A short burst of pings, so the network figure is fresh when the panel opens.
+function measureNetwork(remaining = 10) {
+  if (!panel.classList.contains('open')) return;
+  document.getElementById('latency-readout').textContent = latency.summary();
+  if (remaining === 0) return;
+  sendMsg({ type: 'ping' });
+  setTimeout(() => measureNetwork(remaining - 1), 300);
 }
 function closeSettings() {
   backdrop.classList.remove('open');

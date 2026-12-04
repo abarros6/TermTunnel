@@ -3,6 +3,7 @@
 // reconnect/status logic) so terminal.js can send input without importing
 // connection.js and creating a cycle.
 import { noteSend } from './perf.js';
+import { latency } from './latency.js';
 
 let ws = null;
 
@@ -17,7 +18,11 @@ export function setWs(v) {
 export function sendMsg(obj) {
   if (ws && ws.readyState === WebSocket.OPEN) {
     ws.send(JSON.stringify(obj));
-    if (obj.type === 'data') noteSend();
+    if (obj.type === 'data') {
+      noteSend();
+      latency.keySent();
+    }
+    if (obj.type === 'ping') latency.pingSent();
   }
 }
 
