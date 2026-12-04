@@ -71,11 +71,20 @@ Feel items:
 - Held toolbar arrows repeat (they sent once before).
 - Double-tap shift locks capitals; space on a number or symbol page returns to letters, as on iOS.
 - Not copied from iOS: auto-capitals, double-space period (both wrong for a shell). Slide from 123 to a key: open.
-- Native Keyboard mode: open.
+- Native Keyboard mode: toolbar Ctrl, ⇧ and Esc took focus from the terminal, closing the keyboard (reproduced on desktop; fixed, phone untested). Toolbar position and open/close animation: need a phone.
 
 ## Needs me
+Keyboard feel (PR #13), on the iPhone after merging and restarting:
+1. Close and reopen the app. Type about 50 letters with one thumb at an idle prompt, close the keyboard, open Settings, send all seven Latency lines.
+2. Reopen the app (clears the samples). Type fast with two thumbs, send the lines again.
+3. Reopen. Run `while true; do date; sleep 0.05; done`, type 50 letters, send the lines.
+4. Is the pop-up well placed and not hidden by your thumb? Does it still feel late?
+5. Two-thumb fast typing: any missed, doubled or wrong letters? Hold ⌫ and arrows; double-tap ⇧; 123 then space.
+6. Native Keyboard on: do Esc, Ctrl, ⇧ keep the keyboard open? Does the toolbar jump or lag on open and close? Does typing feel as good as Apple's?
+Decision pending those answers: whether Native Keyboard should become the default.
+
 - Loop stopped after 13 iterations. Open items 16, 18 and 20 are best taken up after the phone testing below.
-- Item 9: check long-press Esc with the native keyboard.
+- Item 9: confirm Esc, Ctrl and ⇧ keep the native keyboard open.
 - Item 15, what is left: secure-by-default binding and a shorter README.
 - Compression: no history is kept between messages, but sizes of compressed traffic can still hint at content within one message. Acceptable behind Tailscale in my judgment; say if not.
 - Phone, landscape: are 30 px keys comfortable to hit?

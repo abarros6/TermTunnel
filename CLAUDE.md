@@ -27,7 +27,8 @@ iPhone/Android (Safari/Chrome PWA + xterm.js) → WebSocket → Node.js server �
   - `session-picker.js` — connect-overlay session list (fetch/select/kill/create) and the initial connect.
   - `settings-panel.js` — settings UI, version/update check, reconnect/switch-session actions.
   - `settings-store.js` — localStorage persistence for settings and last-used connection.
-  - `latency.js` — network / echo / tap timings shown in Settings.
+  - `latency.js` — network, echo and per-stage key timings shown in Settings.
+  - `key-popup.js`, `key-repeat.js`, `key-hit.js`, `shift.js` — pop-up preview, per-finger hold-to-repeat, gap hit testing, one-shot/locked Shift (testable logic used by `keyboard.js`).
   - `perf.js` — dev-only input-latency instrumentation, off by default. Enable with `?perf=1` (persists to `localStorage.termtunnel_perf`) to log pointerdown→pressed-class, pointerdown→dispatch-done, and send→terminal-output timings to the console. Every call is a single boolean check when disabled, so it's safe to leave inline in the keyboard hot path.
   - A few of these import each other cyclically (e.g. `terminal.js` ↔ `keyboard.js`, `terminal.js` ↔ `scroll.js`) — safe here because every cross-module call happens inside a deferred event-handler callback, never at a module's own top level, and the exported names involved are all `function` declarations (hoisted before any module body evaluates) rather than `const` bindings.
 - **public/manifest.json** — PWA manifest for standalone display and home screen install.

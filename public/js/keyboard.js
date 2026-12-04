@@ -375,6 +375,11 @@ kbKeyboard.addEventListener('pointerdown', (e) => {
   }
 }, { passive: false });
 
+// No toolbar button may take focus: in native-keyboard mode that blurs xterm's
+// textarea and closes the keyboard. Focus moves on mousedown, which touch input
+// also fires, so this covers every button, long-press ones included.
+kbToolbar.addEventListener('mousedown', (e) => e.preventDefault());
+
 // Toolbar key dispatch (data-lp buttons manage their own long-press gesture
 // below and are skipped here; Ctrl has no data-send and is handled by its own
 // listener above). preventDefault keeps focus on xterm's hidden textarea so
