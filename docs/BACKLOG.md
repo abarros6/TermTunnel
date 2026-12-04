@@ -42,7 +42,7 @@ Connect times vary by 20+ ms between runs: compare medians of at least 12.
 | 20 | 1 | One new-session connect took 4.9 s | Seen once in ~50 runs, cause unknown; 24 repeats were ~66 ms | open |
 | 21 | 3 | Landscape leaves only 105-147 px of terminal with the keyboard open; consider a compact keyboard | Compact landscape keys (48/38 -> 30 px): terminal 147 -> 210 px at 844x390, 126 -> 189 at 667x375 | done |
 | 22 | 5 | `termtunnel` command: not installed by setup, and `url` printed `http://<ip>:` without a `PORT` line | Reproduced; fixed, with `link` subcommand and QR in `url`. `setup.sh` step not run | done |
-| 17 | 4 | Update check says "0 commits behind" instead of up to date when local is ahead | Seen: `upToDate:false, behind:0` | open |
+| 17 | 4 | Update check says "0 commits behind" instead of up to date when local is ahead | Seen: `upToDate:false, behind:0`; `update.sh` had the same. Fixed both | done |
 
 ## Needs me
 - Compression: no history is kept between messages, but sizes of compressed traffic can still hint at content within one message. Acceptable behind Tailscale in my judgment; say if not.

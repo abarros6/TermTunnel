@@ -7,15 +7,13 @@ cd "$REPO_DIR"
 echo "Checking for updates…"
 git fetch --quiet
 
-LOCAL=$(git rev-parse HEAD)
-REMOTE=$(git rev-parse origin/master)
+BEHIND=$(git rev-list --count HEAD..origin/master)
 
-if [ "$LOCAL" = "$REMOTE" ]; then
+if [ "$BEHIND" -eq 0 ]; then
   echo "Already up to date."
   exit 0
 fi
 
-BEHIND=$(git rev-list --count HEAD..origin/master)
 echo ""
 echo "  $BEHIND new commit$([ "$BEHIND" -eq 1 ] || echo 's'):"
 echo ""
