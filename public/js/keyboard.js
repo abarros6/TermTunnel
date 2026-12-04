@@ -7,6 +7,7 @@ import { resetScroll } from './scroll.js';
 import { markStart, checkpoint } from './perf.js';
 import { latency } from './latency.js';
 import { showKeyPopup, hideKeyPopup } from './key-popup.js';
+import { createKeyRepeat } from './key-repeat.js';
 import { loadSettings } from './settings-store.js';
 
 const kbKeyboard   = document.getElementById('kb-keyboard');
@@ -246,15 +247,10 @@ kbShiftKey.addEventListener('pointerdown', (e) => {
 });
 
 // Key repeat state (for hold-to-repeat keys like ⌫)
-let kbRepeatDelay = null;
-let kbRepeatInterval = null;
-function kbStopRepeat() {
-  clearTimeout(kbRepeatDelay);
-  clearInterval(kbRepeatInterval);
-  kbRepeatDelay = kbRepeatInterval = null;
+const kbRepeat = createKeyRepeat();
+for (const type of ['pointerup', 'pointercancel']) {
+  document.addEventListener(type, (e) => kbRepeat.release(e.pointerId));
 }
-document.addEventListener('pointerup',     kbStopRepeat);
-document.addEventListener('pointercancel', kbStopRepeat);
 
 // ── Nearest-key hit testing ───────────────────────────────
 let kbKeyCache = null; // { pageId: string, keys: [{el, cx, cy}] }
@@ -328,7 +324,7 @@ function pressKey(key, e) {
   const release = () => {
     key.classList.remove('pressed');
     hideKeyPopup(e.pointerId);
-    kbStopRepeat();
+    kbRepeat.release(e.pointerId);
     if (key.hasPointerCapture?.(e.pointerId)) {
       try { key.releasePointerCapture(e.pointerId); } catch {}
     }
@@ -375,10 +371,7 @@ kbKeyboard.addEventListener('pointerdown', (e) => {
   }
 
   if (key.hasAttribute('data-repeat')) {
-    kbStopRepeat();
-    kbRepeatDelay = setTimeout(() => {
-      kbRepeatInterval = setInterval(() => sendData(key.dataset.send), 80);
-    }, 320);
+    kbRepeat.start(e.pointerId, () => sendData(key.dataset.send));
   }
 }, { passive: false });
 

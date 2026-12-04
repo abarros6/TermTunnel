@@ -66,7 +66,8 @@ Candidates for `tap`, none confirmed:
 
 Feel items:
 - Key pop-up preview and a brighter pressed colour: done (desktop checked; phone untested).
-- Rollover with two thumbs, hit areas and gaps, repeat/shift/page behaviour, Native Keyboard mode: open.
+- Rollover: lifting an earlier finger no longer cancels a held ⌫; no pinch/pan/double-tap gestures on the keyboard, gaps included. Gesture cancellation is a guess about iOS; phone test needed.
+- Hit areas and gaps, arrow repeat, shift and symbol-page behaviour, Native Keyboard mode: open.
 
 ## Needs me
 - Loop stopped after 13 iterations. Open items 16, 18 and 20 are best taken up after the phone testing below.
