@@ -1,0 +1,41 @@
+# Improvement backlog
+
+Status: `open`, `done`, `needs-me`. Evidence marked *(read)* comes from reading the code and is not yet reproduced.
+
+## Speed baseline
+`npm run bench` (loopback, so network time is excluded; M-series Mac mini, Node 26, tmux 3.6a; 3 runs).
+
+| Metric | Baseline |
+|---|---|
+| Keystroke echo p50 / p95 | 18.2-18.8 / 18.7-19.2 ms |
+| Connect, new session | 72-248 ms (248 on the first, cold run) |
+| Connect, existing session | 53-60 ms |
+| `seq 1 300000` | 194-196 ms |
+| Page load (browser, loopback, warm CDN unknown) | DOMContentLoaded 332 ms, load 410 ms |
+
+Largest page asset: xterm.js from the CDN, 56 KB transferred, 223 ms. Local files take under 30 ms each.
+
+## Items
+| # | P | Item | Evidence | Status |
+|---|---|---|---|---|
+| 1 | 0 | Fresh install crashes on first connect (`posix_spawnp failed`) | Reproduced: `spawn-helper` installed without +x | done |
+| 2 | 1 | Send the first output chunk immediately, batch only bursts | Echo p50 18.5 ms vs 16 ms `FLUSH_MS` | open |
+| 3 | 1 | Spawn tmux directly instead of typing `exec tmux` into a login shell | *(read)* wsHandler.js; check PATH and env stay the same | open |
+| 4 | 1 | Async `tmux`, `git`, `tailscale` calls so they do not stall terminals | *(read)* execSync in routes.js, wsHandler resize | open |
+| 5 | 1 | Binary WebSocket frames instead of base64 JSON; WebGL renderer | *(read)* | open |
+| 6 | 1 | Bundle xterm and fonts locally | CDN asset is the slowest load | open |
+| 7 | 2 | Swipe-to-scroll with momentum, replacing the scroll pill | *(read)* scroll.js sends one message per line | open |
+| 8 | 3 | Layout: safe areas, rotation, small and large phones | not audited on device | open |
+| 9 | 3 | Long-press `Esc` uses touch events, may dismiss native keyboard | *(read)* noted in CLAUDE.md | open |
+| 10 | 4 | Heartbeat to detect dead sockets | *(read)* none exists | open |
+| 11 | 4 | Flow control for output floods | *(read)* | open |
+| 12 | 4 | Clean up `tt_ph_*` sessions; "kill session" likely leaves windows alive | *(read)* grouped sessions share windows | open |
+| 13 | 4 | `can't find window: tt_ph_*` printed on disconnect | Seen in bench stderr | open |
+| 14 | 4 | `-t name` matches by prefix; use `=name` | *(read)* tmux.js | open |
+| 15 | 5 | One-command install, QR connect, `termtunnel` CLI, secure defaults, short README | README is 460 lines; default binds all interfaces with no login | open |
+| 16 | 6 | TypeScript, split keyboard.js, remove import cycles | *(read)* | open |
+
+## Needs me
+- Phone check of everything: Chrome on this Mac would not go narrower than 606 px.
+- License: the public repo has none.
+- Secure-by-default binding changes behaviour for existing installs; confirm before item 15 does it.
