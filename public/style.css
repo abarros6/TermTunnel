@@ -202,6 +202,27 @@
       user-select: none;
       -webkit-user-select: none;
     }
+    /* Name of the session being swiped to (js/session-switch.js). */
+    #session-label {
+      position: absolute;
+      top: 40%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 6;
+      max-width: 80%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: pre;
+      padding: 8px 14px;
+      border-radius: 10px;
+      background: rgba(30, 42, 61, 0.95);
+      color: #e8e6e3;
+      font: 15px 'JetBrains Mono', monospace;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 120ms;
+    }
+    #session-label.visible { opacity: 1; }
     #terminal { touch-action: none; } /* swipes are handled by js/scroll.js */
     .xterm-viewport { background: var(--bg) !important; }
 

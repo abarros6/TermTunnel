@@ -6,6 +6,8 @@ import { sendMsg } from './ws-io.js';
 import { term } from './terminal.js';
 import { createSwipe } from './swipe.js';
 import { latency } from './latency.js';
+import { swipeAxis } from './swipe-sessions.js';
+import { beginSessionSwipe, moveSessionSwipe, endSessionSwipe, cancelSessionSwipe } from './session-switch.js';
 import { openHistory, closeHistory, scrollHistory, isHistoryOpen, inHistory } from './history-view.js';
 
 const wrap = document.getElementById('terminal-wrap');
@@ -13,8 +15,9 @@ const overlay = document.getElementById('connect-overlay');
 const bottomBtn = document.getElementById('scroll-bottom-btn');
 
 let linesBack = 0; // estimate for full-screen apps, only used to show the button
+let startX = 0;
 let startY = 0;
-let dragging = false;
+let axis = null; // null (still a tap) | 'x' (switch sessions) | 'y' (scroll)
 let mode = 'lines';    // 'lines' | 'waiting' (history asked for) | 'history'
 let waitingPx = 0;     // distance swiped while waiting
 let waitingTimer = null;
@@ -71,33 +74,53 @@ export function resetScroll() {
   showButton();
 }
 
+// A touch is a tap until it moves; then it is either a scroll or, sideways, a
+// session switch (session-switch.js), and stays that until the finger lifts.
 wrap.addEventListener('touchstart', (e) => {
-  if (!overlay.classList.contains('hidden') || e.touches.length !== 1) return;
-  dragging = false;
+  if (!overlay.classList.contains('hidden')) return;
+  if (e.touches.length !== 1) return cancelSessionSwipe();
+  axis = null;
+  startX = e.touches[0].clientX;
+  startY = e.touches[0].clientY;
   // Once open, the history scrolls natively; drop our own momentum.
   if (inHistory(e.target)) return swipe.stop();
-  startY = e.touches[0].clientY;
   swipe.start(startY, e.timeStamp);
 }, { passive: true, capture: true });
 
 wrap.addEventListener('touchmove', (e) => {
-  if (!overlay.classList.contains('hidden') || e.touches.length !== 1 || inHistory(e.target)) return;
-  const y = e.touches[0].clientY;
-  if (!dragging && Math.abs(y - startY) <= 8) return; // still a tap
-  if (!dragging && mode === 'lines' && linesBack === 0 && y > startY) {
+  if (!overlay.classList.contains('hidden') || e.touches.length !== 1) return;
+  const { clientX: x, clientY: y } = e.touches[0];
+  const history = inHistory(e.target);
+  const first = axis === null;
+  if (first) {
+    axis = swipeAxis(x - startX, y - startY);
+    if (axis === null) return;
+    if (axis === 'x') {
+      swipe.stop();
+      beginSessionSwipe(startX, e.timeStamp);
+    }
+  }
+  if (axis === 'y' && history) return;
+  e.preventDefault();
+  e.stopPropagation(); // keep xterm's own touch scrolling out of it
+  if (axis === 'x') return moveSessionSwipe(x, e.timeStamp);
+  if (first && mode === 'lines' && linesBack === 0 && y > startY) {
     mode = 'waiting';
     waitingPx = 0;
     sendMsg({ type: 'history' });
     waitingTimer = setTimeout(() => onHistory(null), 1000);
   }
-  dragging = true;
-  e.preventDefault();
-  e.stopPropagation(); // keep xterm's own touch scrolling out of it
   swipe.move(y, e.timeStamp);
 }, { passive: false, capture: true });
 
-wrap.addEventListener('touchend', (e) => { if (!inHistory(e.target)) swipe.end(e.timeStamp); }, { passive: true, capture: true });
-wrap.addEventListener('touchcancel', (e) => { if (!inHistory(e.target)) swipe.stop(); }, { passive: true, capture: true });
+wrap.addEventListener('touchend', (e) => {
+  if (axis === 'x') endSessionSwipe(e.timeStamp);
+  else if (!inHistory(e.target)) swipe.end(e.timeStamp);
+}, { passive: true, capture: true });
+wrap.addEventListener('touchcancel', (e) => {
+  if (axis === 'x') cancelSessionSwipe();
+  else if (!inHistory(e.target)) swipe.stop();
+}, { passive: true, capture: true });
 
 bottomBtn.addEventListener('click', () => {
   sendMsg({ type: 'scroll-end' });

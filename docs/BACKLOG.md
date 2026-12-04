@@ -90,6 +90,7 @@ Uses `"tui": "fullscreen"` here: alternate screen with SGR mouse, so swipes beco
 - Open: Esc twice, Shift+Tab and the new-line key unchecked on a phone; copying text.
 
 ## Needs me
+- Swipe between sessions: swipe left and right on the terminal. Check it feels smooth, how long the new session takes to appear over Tailscale, and that slanted scrolls never switch.
 - Claude Code: scroll a long reply and watch for half-drawn frames; type a line, tap ⇧ then Return, type another, and check nothing was sent.
 - Scroll: where does it lag (shell history, or inside vim, Claude Code and the like)? Late to start, choppy, or keeps moving after you stop? Send the `scroll` and `network` lines after a few swipes.
 Keyboard feel (PR #13), on the iPhone after merging and restarting:
