@@ -334,7 +334,18 @@ function pressKey(key, e) {
   key.addEventListener('pointercancel', release, { once: true });
 }
 
+// Fingers currently down, so timings taken with two thumbs are kept apart.
+const fingers = new Set();
+document.addEventListener('pointerdown', (e) => fingers.add(e.pointerId), true);
+for (const type of ['pointerup', 'pointercancel']) {
+  document.addEventListener(type, (e) => fingers.delete(e.pointerId), true);
+}
+kbKeyboard.addEventListener('touchstart', (e) => {
+  if (e.touches.length === 1) latency.add('touch', performance.now() - e.timeStamp);
+}, { passive: true });
+
 kbKeyboard.addEventListener('pointerdown', (e) => {
+  const entered = performance.now();
   const t0 = markStart();
 
   // Fast path: the pointer landed directly on a real key element — no rect
@@ -343,7 +354,8 @@ kbKeyboard.addEventListener('pointerdown', (e) => {
   let key = e.target.closest('.kb-key');
   if (!isDataKey(key)) key = findNearestKey(e.clientX, e.clientY);
   if (!isDataKey(key)) return;
-  latency.tap(performance.now() - e.timeStamp);
+  const alone = fingers.size <= 1;
+  latency.add(alone ? 'tap' : '2-thumb', entered - e.timeStamp);
 
   e.preventDefault(); // block iOS text selection, callout, and system highlight
 
@@ -352,6 +364,12 @@ kbKeyboard.addEventListener('pointerdown', (e) => {
 
   kbDispatch(key);
   checkpoint(t0, 'dispatch-done');
+  latency.add('work', performance.now() - entered);
+  // A task queued from the next frame callback runs just after that frame is
+  // painted. The display adds more time that the page cannot see.
+  if (alone) {
+    requestAnimationFrame(() => setTimeout(() => latency.add('paint', performance.now() - e.timeStamp)));
+  }
 
   if (key.hasAttribute('data-repeat')) {
     kbStopRepeat();

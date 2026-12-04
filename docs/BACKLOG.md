@@ -44,6 +44,26 @@ Connect times vary by 20+ ms between runs: compare medians of at least 12.
 | 22 | 5 | `termtunnel` command: not installed by setup, and `url` printed `http://<ip>:` without a `PORT` line | Reproduced; fixed, with `link` subcommand and QR in `url`. `setup.sh` step not run | done |
 | 17 | 4 | Update check says "0 commits behind" instead of up to date when local is ahead | Seen: `upToDate:false, behind:0`; `update.sh` had the same. Fixed both | done |
 
+## Keyboard feel
+Top goal: as smooth as Apple's keyboard on an iPhone 15 Pro Max. First readings (median/worst): network 26/190, echo 27/181, tap 28/94 ms.
+
+| Stage, finger down to highlight seen | Settings line | Known |
+|---|---|---|
+| Screen senses the finger, iOS stamps the event | none | guess; a web page cannot see it |
+| iOS to WebKit to page main thread, to `pointerdown` | `tap` | 28 ms on the phone; cause unknown |
+| Same, to `touchstart` | `touch` | not yet read |
+| Handler: hit test, class change, send | `work` | not yet read on the phone |
+| Style and paint, to just after the frame | `paint` | not yet read |
+| Compositor and display scan-out | none | guess: 1-2 frames (8-17 ms each) |
+
+Candidates for `tap`, none confirmed:
+- iOS delivery itself: `tap` and `touch` both high with low `work`.
+- iOS delaying `pointerdown` specifically: `tap` well above `touch`.
+- Wrong measurement: a third-party report says WebKit can stamp an event with another finger's time ([element-arena #702](https://github.com/litojace/element-arena/pull/702); unverified). `2-thumb` well above `tap` would support it.
+- Main thread busy (terminal drawing): `tap` low when typing at an idle prompt, high while output scrolls. Safari has no Long Tasks API.
+- `touch-action`: keys use `manipulation`; the gaps between keys do not (unmeasured).
+- Not latency but perception: the pressed colour is faint (`#1c2635` to `#2a3a52`) and under the finger.
+
 ## Needs me
 - Loop stopped after 13 iterations. Open items 16, 18 and 20 are best taken up after the phone testing below.
 - Item 9: check long-press Esc with the native keyboard.
