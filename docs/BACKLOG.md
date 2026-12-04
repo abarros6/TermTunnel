@@ -25,8 +25,8 @@ Connect times vary by 20+ ms between runs: compare medians of at least 12.
 | 3 | 1 | Stop typing `exec tmux` into the shell | Now `shell -i -c`. CORRECTED: no speed gain. Medians over 2x12 runs: new session 60 -> 65 ms, existing 57 -> 66-71 ms (an earlier 24-43 ms reading was noise). Also fixed non-ASCII showing as `_` under a launchd-like env. PATH identical | done |
 | 4 | 1 | Async `tmux`, `git`, `tailscale` calls so they do not stall terminals | Worst stall: update check 370 -> 1.9 ms, version 32 -> 1.8 ms. `tailscale` path not exercised | done |
 | 5 | 1 | Binary WebSocket frames instead of base64 JSON; WebGL renderer | *(read)* | open |
-| 6 | 1 | Bundle xterm and fonts locally | CDN asset is the slowest load | open |
-| 7 | 2 | Swipe-to-scroll with momentum, replacing the scroll pill | *(read)* scroll.js sends one message per line | open |
+| 6 | 1 | Bundle xterm and fonts locally | CDN asset is the slowest load | needs-me |
+| 7 | 2 | Swipe-to-scroll with momentum, replacing the scroll pill | At most one message per frame (was one per line). Checked in desktop Chrome with synthetic touches: history, flick, ↓, typing, `less` | done |
 | 8 | 3 | Layout: safe areas, rotation, small and large phones | not audited on device | open |
 | 9 | 3 | Long-press `Esc` uses touch events, may dismiss native keyboard | *(read)* noted in CLAUDE.md | open |
 | 10 | 4 | Heartbeat to detect dead sockets | *(read)* none exists | open |
@@ -36,9 +36,12 @@ Connect times vary by 20+ ms between runs: compare medians of at least 12.
 | 14 | 4 | `-t name` matches by prefix; use `=name` | *(read)* tmux.js | open |
 | 15 | 5 | One-command install, QR connect, `termtunnel` CLI, secure defaults, short README | README is 460 lines; default binds all interfaces with no login | open |
 | 16 | 6 | TypeScript, split keyboard.js, remove import cycles | *(read)* | open |
+| 18 | 2 | ↓ button can appear after swiping down inside a full-screen app | *(read)* client only estimates position | open |
 | 17 | 4 | Update check says "0 commits behind" instead of up to date when local is ahead | Seen: `upToDate:false, behind:0` | open |
 
 ## Needs me
+- Phone: swipe scrolling. Speed, momentum feel, direction, tap-to-open-keyboard still working, and scrolling in vim/less/htop. The SCR button and scroll pill are gone.
+- OK to download these npm packages (registry.npmjs.org, unpacked sizes)? `@xterm/xterm@5.5.0` 2.4 MB and `@xterm/addon-fit@0.10.0` 14 KB (same versions now loaded from the CDN), `@fontsource/jetbrains-mono` 1.8 MB, and for item 5 `@xterm/addon-webgl@0.18.0` 576 KB.
 - Keep the `shell -i -c` tmux launch? It costs about 5-14 ms per connect; the gains are no typed command on screen and the UTF-8 fix.
 - Phone check of everything: Chrome on this Mac would not go narrower than 606 px.
 - Phone: type quickly and run a full-screen app (vim, htop); watch for flicker, since redraws can now arrive in two pieces.

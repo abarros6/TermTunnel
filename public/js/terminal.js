@@ -1,6 +1,7 @@
 // xterm.js terminal instance, fit/resize handling, and keyboard input wiring.
 import { loadSettings } from './settings-store.js';
 import { getWs, sendData, sendMsg } from './ws-io.js';
+import { resetScroll } from './scroll.js';
 import { invalidateKeyCache, isCtrlActive, consumeCtrl } from './keyboard.js';
 
 const settings = loadSettings();
@@ -98,6 +99,7 @@ window.addEventListener('resize', () => { invalidateKeyCache(); scheduleFit(); }
 // The sticky-Ctrl modifier lives in keyboard.js and applies to both paths:
 // a single letter typed while Ctrl is active becomes its control code.
 term.onData((data) => {
+  resetScroll();
   if (isCtrlActive() && data.length === 1 && /[a-zA-Z]/.test(data)) {
     consumeCtrl();
     sendData(String.fromCharCode(data.toLowerCase().charCodeAt(0) - 96));

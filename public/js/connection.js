@@ -2,7 +2,7 @@
 // reconnect toast, the connect overlay, and background/foreground handling.
 import { getWs, setWs } from './ws-io.js';
 import { term, doFit } from './terminal.js';
-import { setScrollMode } from './scroll.js';
+import { resetScroll } from './scroll.js';
 import { loadSettings, loadConn } from './settings-store.js';
 import { noteReceive } from './perf.js';
 
@@ -30,8 +30,6 @@ const dot = document.getElementById('status-dot');
 export function setStatus(state) {
   dot.className = state || '';
 }
-
-const scrollBtn = document.getElementById('scroll-btn');
 
 function applyKeybinds(kb) {
   keybinds = kb;
@@ -109,12 +107,10 @@ export function connect(session = 'termtunnel') {
         setStatus('connected');
         doFit();
         term.focus();
-        scrollBtn.classList.remove('d-none');
       } else if (msg.data === 'disconnected') {
         if (getWs()) getWs().onclose = null;
         setStatus('idle');
-        setScrollMode(false);
-        scrollBtn.classList.add('d-none');
+        resetScroll();
         scheduleReconnect();
       }
     } else if (msg.type === 'error') {
@@ -129,6 +125,7 @@ export function connect(session = 'termtunnel') {
   };
 
   ws.onclose = () => {
+    resetScroll();
     setStatus('error');
     scheduleReconnect();
   };

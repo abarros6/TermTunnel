@@ -22,13 +22,13 @@ iPhone/Android (Safari/Chrome PWA + xterm.js) → WebSocket → Node.js server �
   - `ws-io.js` — owns the live WebSocket reference; raw `sendData`/`sendMsg`.
   - `terminal.js` — xterm.js instance, fit/resize handling.
   - `connection.js` — connect/reconnect/backoff, status dot, reconnect toast, connect overlay.
-  - `scroll.js` — scroll-mode toggle + the touch-drag scroll pill (drives tmux copy mode).
+  - `scroll.js` — swipe-to-scroll gestures (`swipe.js` holds the testable momentum logic) and the back-to-bottom button; `lib/scroll.js` does the scrolling in tmux.
   - `keyboard.js` — the custom on-screen keyboard, its toolbar, and the toolbar's long-press popups.
   - `session-picker.js` — connect-overlay session list (fetch/select/kill/create) and the initial connect.
   - `settings-panel.js` — settings UI, version/update check, reconnect/switch-session actions.
   - `settings-store.js` — localStorage persistence for settings and last-used connection.
   - `perf.js` — dev-only input-latency instrumentation, off by default. Enable with `?perf=1` (persists to `localStorage.termtunnel_perf`) to log pointerdown→pressed-class, pointerdown→dispatch-done, and send→terminal-output timings to the console. Every call is a single boolean check when disabled, so it's safe to leave inline in the keyboard hot path.
-  - A few of these import each other cyclically (e.g. `terminal.js` ↔ `keyboard.js`, `connection.js` ↔ `scroll.js`) — safe here because every cross-module call happens inside a deferred event-handler callback, never at a module's own top level, and the exported names involved are all `function` declarations (hoisted before any module body evaluates) rather than `const` bindings.
+  - A few of these import each other cyclically (e.g. `terminal.js` ↔ `keyboard.js`, `terminal.js` ↔ `scroll.js`) — safe here because every cross-module call happens inside a deferred event-handler callback, never at a module's own top level, and the exported names involved are all `function` declarations (hoisted before any module body evaluates) rather than `const` bindings.
 - **public/manifest.json** — PWA manifest for standalone display and home screen install.
 - **public/sw.js** — Unregister stub. Replaces a previous caching service worker. Clears all caches from old installs and unregisters itself. Does nothing for new installs.
 - **setup.sh** — One-shot setup script for new machines. Installs Xcode CLI tools, Homebrew, Node.js, tmux, npm deps, launchd service. Prints connection info at the end.
@@ -44,6 +44,8 @@ All messages are JSON:
 Client → Server:
 - `{type: 'data', data: base64}` — terminal input
 - `{type: 'resize', cols, rows}` — terminal resize
+- `{type: 'scroll', lines}` — swipe scroll (positive = back into history)
+- `{type: 'scroll-end'}` — return to the live prompt
 
 Server → Client:
 - `{type: 'data', data: base64}` — terminal output
