@@ -73,7 +73,14 @@ Feel items:
 - Not copied from iOS: auto-capitals, double-space period (both wrong for a shell). Slide from 123 to a key: open.
 - Native Keyboard mode: toolbar Ctrl, ⇧ and Esc took focus from the terminal, closing the keyboard (reproduced on desktop; fixed, phone untested). Toolbar position and open/close animation: need a phone.
 
+## Scroll feel
+Reported: a little laggy. Server measured on loopback (60 messages, 12 runs): screen stops about 20 ms after the last message, no backlog even at one message per 8 ms. Not measured: network, phone redraw, a busy Mac.
+- Momentum now decays at iOS's rate (was about 60% shorter). Feel untested on a phone.
+- New `scroll` line in the Latency readout: message sent to screen drawn.
+- Open: content moves in whole lines (about 17 px), not pixels; the DOM renderer redraws every row (item 5, WebGL, needs a download).
+
 ## Needs me
+- Scroll: where does it lag (shell history, or inside vim, Claude Code and the like)? Late to start, choppy, or keeps moving after you stop? Send the `scroll` and `network` lines after a few swipes.
 Keyboard feel (PR #13), on the iPhone after merging and restarting:
 1. Close and reopen the app. Type about 50 letters with one thumb at an idle prompt, close the keyboard, open Settings, send all seven Latency lines.
 2. Reopen the app (clears the samples). Type fast with two thumbs, send the lines again.

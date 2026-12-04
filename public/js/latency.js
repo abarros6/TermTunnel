@@ -7,14 +7,16 @@
 //   paint   - touch event stamp until just after the highlight's frame
 //   2-thumb - "tap" while another finger was already down. Kept apart because
 //             WebKit may stamp those events with the other finger's time.
+//   scroll  - scroll message sent until the moved screen has been drawn
 // Pure logic (the clock is injectable) so it can be tested.
 const KEEP = 50;
-const KINDS = ['network', 'echo', 'tap', 'touch', 'work', 'paint', '2-thumb'];
+const KINDS = ['network', 'echo', 'tap', 'touch', 'work', 'paint', '2-thumb', 'scroll'];
 
 export function createLatency(now = () => performance.now()) {
   const samples = Object.fromEntries(KINDS.map((k) => [k, []]));
   let pingAt = null;
   let keyAt = null;
+  let scrollAt = null;
 
   function add(kind, ms) {
     samples[kind].push(ms);
@@ -36,7 +38,11 @@ export function createLatency(now = () => performance.now()) {
       pingAt = null;
     },
     keySent() { keyAt ??= now(); },
+    scrollSent() { scrollAt ??= now(); },
     drawn() {
+      // At the end of history nothing moves, so late output is not the reply.
+      if (scrollAt !== null && now() - scrollAt < 1000) add('scroll', now() - scrollAt);
+      scrollAt = null;
       // Output long after a keystroke is not its echo (e.g. a slow command).
       if (keyAt !== null && now() - keyAt < 2000) add('echo', now() - keyAt);
       keyAt = null;
