@@ -29,22 +29,25 @@ Connect times vary by 20+ ms between runs: compare medians of at least 12.
 | 6 | 1 | Bundle xterm and fonts locally | CDN asset is the slowest load | needs-me |
 | 7 | 2 | Swipe-to-scroll with momentum, replacing the scroll pill | At most one message per frame (was one per line). Checked in desktop Chrome with synthetic touches: history, flick, ↓, typing, `less` | done |
 | 8 | 3 | Layout: rotation, small and large phones | Iframe tests at 320x568 to 932 tall and landscape: nothing clipped on open. Rotating with the keyboard open kept a stale height (top key row hidden, or 40 px wasted); fixed. Safe areas need a device | done |
-| 9 | 3 | Long-press `Esc` uses touch events, may dismiss native keyboard | *(read)* noted in CLAUDE.md | open |
+| 9 | 3 | Long-press `Esc` uses touch events, may dismiss native keyboard | *(read)* noted in CLAUDE.md | needs-me |
 | 10 | 4 | Heartbeat to detect dead sockets | Reproduced with a freezing proxy: still "connected" 30 s after death. Now reconnects within 15 s; server drops silent clients within 60 s (that part untested) | done |
 | 11 | 4 | Flow control for output floods | Ctrl-C during `yes` on a throttled link: 200 KB/s 20.9 s -> 0.34 s; 50 KB/s >60 s -> 0.74 s; 2 MB/s unchanged 0.16 s. Throttle is a simple proxy, not a real mobile link | done |
 | 12 | 4 | Clean up `tt_ph_*` sessions; "kill session" likely leaves windows alive | Reproduced: after DELETE, `tt_ph_<name>` and its window remain. Delete now removes both | done |
 | 13 | 4 | `can't find window: tt_ph_*` printed on disconnect | No longer appears since tmux calls became async (stderr captured) | done |
 | 14 | 4 | `-t name` matches by prefix; use `=name` | Reproduced: killing `tt-loop-pro` killed `tt-loop-project`. All targets now exact | done |
-| 15 | 5 | One-command install, QR connect, `termtunnel` CLI, secure defaults, short README | README is 460 lines; default binds all interfaces with no login | open |
+| 15 | 5 | One-command install, QR connect, `termtunnel` CLI, secure defaults, short README | README is 460 lines; default binds all interfaces with no login | needs-me |
 | 16 | 6 | TypeScript, split keyboard.js, remove import cycles | *(read)* | open |
 | 18 | 2 | ↓ button can appear after swiping down inside a full-screen app | *(read)* client only estimates position | open |
-| 19 | 4 | The × on a session kills it with one tap, no confirmation | Seen in browser | open |
+| 19 | 4 | The × on a session kills it with one tap, no confirmation | Seen in browser | needs-me |
 | 20 | 1 | One new-session connect took 4.9 s | Seen once in ~50 runs, cause unknown; 24 repeats were ~66 ms | open |
 | 21 | 3 | Landscape leaves only 105-147 px of terminal with the keyboard open; consider a compact keyboard | Compact landscape keys (48/38 -> 30 px): terminal 147 -> 210 px at 844x390, 126 -> 189 at 667x375 | done |
 | 22 | 5 | `termtunnel` command: not installed by setup, and `url` printed `http://<ip>:` without a `PORT` line | Reproduced; fixed, with `link` subcommand and QR in `url`. `setup.sh` step not run | done |
 | 17 | 4 | Update check says "0 commits behind" instead of up to date when local is ahead | Seen: `upToDate:false, behind:0`; `update.sh` had the same. Fixed both | done |
 
 ## Needs me
+- Loop stopped after 13 iterations. Open items 16, 18 and 20 are best taken up after the phone testing below.
+- Item 9: check long-press Esc with the native keyboard.
+- Item 15, what is left: secure-by-default binding and a shorter README.
 - Compression: no history is kept between messages, but sizes of compressed traffic can still hint at content within one message. Acceptable behind Tailscale in my judgment; say if not.
 - Phone, landscape: are 30 px keys comfortable to hit?
 - Run `bash setup.sh` on a clean machine or user account: first-run install, including the new command step, is untested.
