@@ -1,0 +1,40 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createScroller } from '../lib/scroll.js';
+
+function fakeTmux({ alternate = 0, mouse = 0 } = {}) {
+  const t = { inMode: 0, calls: [] };
+  t.run = async (args) => {
+    if (args[0] === 'display-message') return `${t.inMode} ${alternate} ${mouse} ${mouse}`;
+    t.calls.push(args.filter((a) => a !== '-t' && a !== '=s:').join(' '));
+    if (args[0] === 'copy-mode') t.inMode = 1;
+    if (args.includes('cancel')) t.inMode = 0;
+    return '';
+  };
+  return t;
+}
+
+test('scrolls through copy mode and leaves it before typed input', async () => {
+  const t = fakeTmux();
+  const s = createScroller('s', t.run);
+  s.scroll(-3); // already at the bottom: nothing to do
+  s.scroll(5);
+  await new Promise((resolve) => s.input(() => { t.calls.push('typed'); resolve(); }));
+  assert.deepEqual(t.calls, ['copy-mode -e', 'send-keys -X -N 5 scroll-up', 'send-keys -X cancel', 'typed']);
+});
+
+test('input is written immediately when not scrolled', () => {
+  let wrote = false;
+  createScroller('s', fakeTmux().run).input(() => { wrote = true; });
+  assert.equal(wrote, true);
+});
+
+test('full-screen apps get arrows, or wheel events when they use the mouse', async () => {
+  const arrows = fakeTmux({ alternate: 1 });
+  await createScroller('s', arrows.run).scroll(-2);
+  assert.deepEqual(arrows.calls, ['send-keys -N 2 Down']);
+
+  const wheel = fakeTmux({ alternate: 1, mouse: 1 });
+  await createScroller('s', wheel.run).scroll(2);
+  assert.deepEqual(wheel.calls, ['send-keys -l \x1b[<64;1;1M\x1b[<64;1;1M']);
+});

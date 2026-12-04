@@ -1,8 +1,9 @@
 // WebSocket connection lifecycle: connect/reconnect/backoff, status dot,
 // reconnect toast, the connect overlay, and background/foreground handling.
-import { getWs, setWs } from './ws-io.js';
+import { getWs, setWs, sendMsg } from './ws-io.js';
+import { createHeartbeat } from './heartbeat.js';
 import { term, doFit } from './terminal.js';
-import { setScrollMode } from './scroll.js';
+import { resetScroll } from './scroll.js';
 import { loadSettings, loadConn } from './settings-store.js';
 import { noteReceive } from './perf.js';
 
@@ -31,8 +32,6 @@ export function setStatus(state) {
   dot.className = state || '';
 }
 
-const scrollBtn = document.getElementById('scroll-btn');
-
 function applyKeybinds(kb) {
   keybinds = kb;
   document.querySelectorAll('[data-tmux-cmd]').forEach(el => {
@@ -51,6 +50,19 @@ function hideReconnectToast() {
   reconnectToast.classList.remove('visible');
 }
 
+// ── Heartbeat ────────────────────────────────────────────
+// A socket can die without ever firing onclose (network switch, sleeping
+// phone). When pings go unanswered, replace it.
+const heartbeat = createHeartbeat({
+  ping: () => sendMsg({ type: 'ping' }),
+  onDead: () => {
+    resetScroll();
+    reconnectAttempts = 0;
+    showReconnectToast('Reconnecting…');
+    connect(loadConn().session || 'termtunnel');
+  },
+});
+
 // ── Overlay helpers ───────────────────────────────────────
 export function showOverlay() {
   clearTimeout(reconnectTimer);
@@ -68,11 +80,12 @@ export function setError(msg) {
 // ── WebSocket connection ──────────────────────────────────
 export function connect(session = 'termtunnel') {
   clearTimeout(reconnectTimer);
+  heartbeat.stop();
   const prevWs = getWs();
-  if (prevWs) { prevWs.onclose = null; prevWs.close(); setWs(null); }
+  if (prevWs) { prevWs.onclose = prevWs.onmessage = prevWs.onerror = null; prevWs.close(); setWs(null); }
 
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const url = `${proto}//${ORIGIN_HOST}:${ORIGIN_PORT}/ws?session=${encodeURIComponent(session)}`;
+  const url = `${proto}//${ORIGIN_HOST}:${ORIGIN_PORT}/ws?session=${encodeURIComponent(session)}&flow=1`;
 
   setStatus('connecting');
   setError('');
@@ -91,17 +104,29 @@ export function connect(session = 'termtunnel') {
     reconnectAttempts = 0;
   };
 
+  // Tell the server what has been drawn, so it never runs far ahead of us.
+  let drawn = 0;
+  const onDrawn = (n) => {
+    drawn += n;
+    if (drawn >= 8192 && getWs() === ws) {
+      sendMsg({ type: 'ack', chars: drawn });
+      drawn = 0;
+    }
+  };
+
   ws.onmessage = (ev) => {
+    heartbeat.received();
     let msg;
     try { msg = JSON.parse(ev.data); } catch { return; }
 
     if (msg.type === 'data') {
       const decoded = decodeURIComponent(escape(atob(msg.data)));
       noteReceive();
-      term.write(decoded);
+      term.write(decoded, () => onDrawn(decoded.length));
     } else if (msg.type === 'status') {
       if (msg.data === 'connected') {
         wasConnected = true;
+        heartbeat.start();
         if (msg.keybinds) applyKeybinds(msg.keybinds);
         setError('');
         hideOverlay();
@@ -109,12 +134,11 @@ export function connect(session = 'termtunnel') {
         setStatus('connected');
         doFit();
         term.focus();
-        scrollBtn.classList.remove('d-none');
       } else if (msg.data === 'disconnected') {
         if (getWs()) getWs().onclose = null;
+        heartbeat.stop();
         setStatus('idle');
-        setScrollMode(false);
-        scrollBtn.classList.add('d-none');
+        resetScroll();
         scheduleReconnect();
       }
     } else if (msg.type === 'error') {
@@ -129,6 +153,8 @@ export function connect(session = 'termtunnel') {
   };
 
   ws.onclose = () => {
+    heartbeat.stop();
+    resetScroll();
     setStatus('error');
     scheduleReconnect();
   };
@@ -143,6 +169,7 @@ export function reconnect(session = 'termtunnel') {
 // Cleanly tear down the socket without triggering auto-reconnect — used when
 // the user explicitly switches sessions.
 export function disconnect() {
+  heartbeat.stop();
   const ws = getWs();
   if (ws) { ws.onclose = null; ws.close(); setWs(null); }
   wasConnected = false;
@@ -173,6 +200,8 @@ function scheduleReconnect() {
 // When iOS backgrounds the app the WebSocket is likely killed.
 // When the user returns, silently reconnect without showing the overlay.
 document.addEventListener('visibilitychange', () => {
+  // Timers are unreliable in the background: stop, and check afresh on return.
+  if (document.visibilityState === 'hidden') heartbeat.stop();
   if (document.visibilityState === 'visible' && wasConnected) {
     const ws = getWs();
     if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
@@ -180,6 +209,9 @@ document.addEventListener('visibilitychange', () => {
       reconnectAttempts = 0;
       const { session } = loadConn();
       connect(session || 'termtunnel');
+    } else if (ws.readyState === WebSocket.OPEN) {
+      heartbeat.start();
+      heartbeat.probe();
     }
   }
 });

@@ -84,80 +84,6 @@
       50% { opacity: 0.3; }
     }
 
-    #scroll-btn {
-      background: none;
-      border: none;
-      color: var(--dim);
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 11px;
-      letter-spacing: 0.05em;
-      cursor: pointer;
-      padding: 0 2px;
-      -webkit-tap-highlight-color: transparent;
-      touch-action: manipulation;
-    }
-    #scroll-btn.active { color: var(--amber); }
-    #scroll-btn:active { opacity: 0.7; }
-
-    /* ── Scroll Pill ── */
-    #scroll-pill {
-      position: fixed;
-      right: 12px;
-      top: 20vh;
-      width: 36px;
-      height: 160px;
-      background: rgba(14, 22, 32, 0.92);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      z-index: 55;
-      touch-action: none;
-      user-select: none;
-      -webkit-user-select: none;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.15s, transform 0.15s;
-      transform: translateX(6px);
-      overflow: hidden;
-    }
-    #scroll-pill.open {
-      opacity: 1;
-      pointer-events: auto;
-      transform: translateX(0);
-    }
-    /* Half-highlight that appears while scrolling */
-    #scroll-pill::before {
-      content: '';
-      position: absolute;
-      left: 0; right: 0;
-      height: 50%;
-      background: rgba(58, 122, 255, 0.12);
-      border-radius: 18px 18px 0 0;
-      opacity: 0;
-      transition: opacity 0.1s;
-      pointer-events: none;
-    }
-    #scroll-pill::after {
-      content: '';
-      position: absolute;
-      left: 20%;
-      right: 20%;
-      top: 50%;
-      height: 1px;
-      background: rgba(255, 255, 255, 0.15);
-      transform: translateY(-50%);
-      pointer-events: none;
-    }
-    #scroll-pill.sp-active-up::before {
-      top: 0;
-      opacity: 1;
-    }
-    #scroll-pill.sp-active-down::before {
-      top: 50%;
-      border-radius: 0 0 18px 18px;
-      opacity: 1;
-    }
     #scroll-bottom-btn {
       position: fixed;
       right: 12px;
@@ -264,6 +190,7 @@
     }
 
     .xterm { height: 100%; }
+    #terminal { touch-action: none; } /* swipes are handled by js/scroll.js */
     .xterm-viewport { background: var(--bg) !important; }
 
     /* ── Connect Overlay ── */
@@ -844,3 +771,15 @@
     }
     .tp-item:last-child { border-bottom: none; }
     .tp-item.highlighted { background: rgba(0,255,159,0.1); color: var(--green); }
+
+    /* ── Short landscape (phones): a compact keyboard leaves room for the terminal ── */
+    @media (orientation: landscape) and (max-height: 500px) {
+      :root {
+        --key-h: 30px;
+        --toolbar-h: 32px;
+        --kb-font-size: 16px;
+      }
+      .kb-page { padding-top: 5px; }
+      .kb-row { margin-bottom: 5px; }
+      .kb-key-return { font-size: 20px; }
+    }

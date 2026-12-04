@@ -1,98 +1,59 @@
-// Scroll mode toggle + the touch-drag scroll pill.
-//
-// Uses tmux copy mode for scrolling — this gives access to tmux's full
-// scrollback history (term.scrollLines() only works in the normal screen
-// buffer, but tmux uses the alternate screen which has no scrollback).
-//
-// SCR on  → sends tmux prefix + [ to enter copy mode
-// pill    → sends arrow keys into copy mode at a rate driven by touch position
-// SCR off → sends q to exit copy mode
-//
-// Continuous accumulator: quadratic speed curve, slow near center, fast at edges.
-import { sendData } from './ws-io.js';
-import { getKeybinds } from './connection.js';
+// Swipe-to-scroll on the terminal. The server does the scrolling in tmux
+// (lib/scroll.js); here we turn touches into line counts and show the
+// "back to bottom" button while scrolled back.
+import { sendMsg } from './ws-io.js';
+import { term } from './terminal.js';
+import { createSwipe } from './swipe.js';
 
-const SP_MAX_RATE = 0.55; // scroll lines per 16ms tick at full deflection
+const wrap = document.getElementById('terminal-wrap');
+const overlay = document.getElementById('connect-overlay');
+const bottomBtn = document.getElementById('scroll-bottom-btn');
 
-const scrollBtn       = document.getElementById('scroll-btn');
-const scrollPill       = document.getElementById('scroll-pill');
-const scrollBottomBtn = document.getElementById('scroll-bottom-btn');
+let linesBack = 0; // estimate, only used to show or hide the button
+let startY = 0;
+let dragging = false;
 
-let scrollMode = false;
-
-export function getScrollMode() {
-  return scrollMode;
+function setLinesBack(n) {
+  linesBack = Math.max(0, n);
+  bottomBtn.classList.toggle('open', linesBack > 0);
 }
 
-let spTicker = null;
-let spTouchY = null;
-let spAccum  = 0;
+const swipe = createSwipe({
+  lineHeight: () => (wrap.querySelector('.xterm-screen')?.clientHeight / term.rows) || 17,
+  emit: (lines) => {
+    sendMsg({ type: 'scroll', lines });
+    setLinesBack(linesBack + lines);
+  },
+});
 
-function spTick() {
-  if (spTouchY === null) return;
-  const rect   = scrollPill.getBoundingClientRect();
-  const half   = rect.height / 2;
-  const offset = spTouchY - (rect.top + half);
-  const norm   = Math.max(-1, Math.min(1, offset / half));
-
-  spAccum += Math.sign(norm) * (norm * norm) * SP_MAX_RATE;
-
-  const lines = Math.trunc(spAccum);
-  if (lines !== 0) {
-    // Arrow keys in tmux copy mode scroll line by line
-    const key = lines < 0 ? '\x1b[A' : '\x1b[B';
-    for (let i = 0; i < Math.abs(lines); i++) sendData(key);
-    spAccum -= lines;
-  }
+// Called when the user types or the connection drops: the server has left (or
+// will leave) copy mode, so stop coasting and hide the button.
+export function resetScroll() {
+  swipe.stop();
+  setLinesBack(0);
 }
 
-function spUpdateFromTouch(touchY) {
-  const rect   = scrollPill.getBoundingClientRect();
-  const center = rect.top + rect.height / 2;
-  spTouchY     = touchY;
-  scrollPill.classList.toggle('sp-active-up',   touchY < center);
-  scrollPill.classList.toggle('sp-active-down',  touchY >= center);
-}
+wrap.addEventListener('touchstart', (e) => {
+  if (!overlay.classList.contains('hidden') || e.touches.length !== 1) return;
+  dragging = false;
+  startY = e.touches[0].clientY;
+  swipe.start(startY, e.timeStamp);
+}, { passive: true, capture: true });
 
-scrollPill.addEventListener('touchstart', (e) => {
+wrap.addEventListener('touchmove', (e) => {
+  if (!overlay.classList.contains('hidden') || e.touches.length !== 1) return;
+  const y = e.touches[0].clientY;
+  if (!dragging && Math.abs(y - startY) <= 8) return; // still a tap
+  dragging = true;
   e.preventDefault();
-  clearInterval(spTicker);
-  spAccum = 0;
-  spUpdateFromTouch(e.touches[0].clientY);
-  spTicker = setInterval(spTick, 16);
-}, { passive: false });
+  e.stopPropagation(); // keep xterm's own touch scrolling out of it
+  swipe.move(y, e.timeStamp);
+}, { passive: false, capture: true });
 
-scrollPill.addEventListener('touchmove', (e) => {
-  e.preventDefault();
-  spUpdateFromTouch(e.touches[0].clientY);
-}, { passive: false });
+wrap.addEventListener('touchend', (e) => swipe.end(e.timeStamp), { passive: true, capture: true });
+wrap.addEventListener('touchcancel', () => swipe.stop(), { passive: true, capture: true });
 
-function spStopAll() {
-  clearInterval(spTicker);
-  spTicker  = null;
-  spTouchY  = null;
-  spAccum   = 0;
-  scrollPill.classList.remove('sp-active-up', 'sp-active-down');
-}
-
-scrollPill.addEventListener('touchend',    spStopAll, { passive: true });
-scrollPill.addEventListener('touchcancel', spStopAll, { passive: true });
-
-export function setScrollMode(on) {
-  scrollMode = on;
-  scrollBtn.classList.toggle('active', on);
-  scrollPill.classList.toggle('open', on);
-  scrollBottomBtn.classList.toggle('open', on);
-  if (on) {
-    // Enter tmux copy mode (prefix + [)
-    const prefix = getKeybinds().prefix || '\x02';
-    sendData(prefix + '[');
-  } else {
-    spStopAll();
-    sendData('q'); // exit tmux copy mode
-  }
-}
-
-scrollBottomBtn.addEventListener('click', () => setScrollMode(false));
-
-scrollBtn.addEventListener('click', () => setScrollMode(!scrollMode));
+bottomBtn.addEventListener('click', () => {
+  sendMsg({ type: 'scroll-end' });
+  resetScroll();
+});

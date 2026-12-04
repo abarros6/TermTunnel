@@ -3,7 +3,7 @@
 // long-press popup menus.
 import { sendData } from './ws-io.js';
 import { scheduleFit, setNativeInputMode, blurNativeInput, isNativeInputFocused } from './terminal.js';
-import { getScrollMode, setScrollMode } from './scroll.js';
+import { resetScroll } from './scroll.js';
 import { markStart, checkpoint } from './perf.js';
 import { loadSettings } from './settings-store.js';
 
@@ -48,6 +48,14 @@ function applyKbState() {
   kbToolbar.classList.toggle('open', showToolbar);
   statusBar.classList.toggle('pill-hidden', kbState.keyboardOpen);
 }
+
+// Key height depends on the viewport, so re-measure after rotation or resize;
+// a stale height hides the top key row behind the toolbar.
+window.addEventListener('resize', () => {
+  if (kbState.nativeMode || !kbState.keyboardOpen) return;
+  invalidateKeyCache();
+  applyKbState();
+});
 
 // Refit terminal after keyboard transition completes
 kbKeyboard.addEventListener('transitionend', () => { invalidateKeyCache(); scheduleFit(); });
@@ -135,7 +143,6 @@ document.addEventListener('pointerdown', (e) => {
     const open = !kbState.keyboardOpen;
     kbState.keyboardOpen = open;
     kbState.toolbarOpen  = open;
-    if (open && getScrollMode()) setScrollMode(false);
     applyKbState();
   }, { passive: false, capture: true });
 }
@@ -283,6 +290,7 @@ function findNearestKey(x, y) {
 
 // Shared dispatch logic
 function kbDispatch(key) {
+  resetScroll();
   let payload;
   if (key.dataset.char !== undefined) {
     const ch = kbState.shiftActive ? key.dataset.char.toUpperCase() : key.dataset.char;
@@ -361,6 +369,7 @@ kbToolbar.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   e.stopPropagation();
   pressKey(key, e);
+  resetScroll();
   sendData(resolveToolbarPayload(key));
 }, { passive: false });
 

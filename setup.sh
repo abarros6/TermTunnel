@@ -157,6 +157,13 @@ next_step "Node dependencies"
 npm install --silent
 ok "npm packages installed"
 
+# The termtunnel command (status, url, logs, restart)
+if bash bin/termtunnel link >/dev/null 2>&1; then
+  ok "termtunnel command installed"
+else
+  warn "Could not install the termtunnel command — run: bash bin/termtunnel link <a directory on your PATH>"
+fi
+
 # ── Step: .env ────────────────────────────────────────────────────────────────
 next_step ".env configuration"
 if [[ -f .env ]]; then
