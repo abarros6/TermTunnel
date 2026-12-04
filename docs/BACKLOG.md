@@ -29,7 +29,7 @@ Connect times vary by 20+ ms between runs: compare medians of at least 12.
 | 7 | 2 | Swipe-to-scroll with momentum, replacing the scroll pill | At most one message per frame (was one per line). Checked in desktop Chrome with synthetic touches: history, flick, ↓, typing, `less` | done |
 | 8 | 3 | Layout: safe areas, rotation, small and large phones | not audited on device | open |
 | 9 | 3 | Long-press `Esc` uses touch events, may dismiss native keyboard | *(read)* noted in CLAUDE.md | open |
-| 10 | 4 | Heartbeat to detect dead sockets | *(read)* none exists | open |
+| 10 | 4 | Heartbeat to detect dead sockets | Reproduced with a freezing proxy: still "connected" 30 s after death. Now reconnects within 15 s; server drops silent clients within 60 s (that part untested) | done |
 | 11 | 4 | Flow control for output floods | *(read)* | open |
 | 12 | 4 | Clean up `tt_ph_*` sessions; "kill session" likely leaves windows alive | Reproduced: after DELETE, `tt_ph_<name>` and its window remain. Delete now removes both | done |
 | 13 | 4 | `can't find window: tt_ph_*` printed on disconnect | No longer appears since tmux calls became async (stderr captured) | done |
@@ -42,6 +42,7 @@ Connect times vary by 20+ ms between runs: compare medians of at least 12.
 | 17 | 4 | Update check says "0 commits behind" instead of up to date when local is ahead | Seen: `upToDate:false, behind:0` | open |
 
 ## Needs me
+- Phone: background the app, switch between Wi-Fi and cellular, come back; it should recover within a few seconds without false reconnects on a slow link.
 - Should × ask for confirmation before killing a session (item 19)?
 - You may have leftover `tt_ph_*` sessions from earlier kills; check `tmux ls` (the loop will not touch them).
 - Phone: swipe scrolling. Speed, momentum feel, direction, tap-to-open-keyboard still working, and scrolling in vim/less/htop. The SCR button and scroll pill are gone.

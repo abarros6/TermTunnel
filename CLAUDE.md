@@ -46,6 +46,7 @@ Client → Server:
 - `{type: 'resize', cols, rows}` — terminal resize
 - `{type: 'scroll', lines}` — swipe scroll (positive = back into history)
 - `{type: 'scroll-end'}` — return to the live prompt
+- `{type: 'ping'}` — heartbeat; the server answers `{type: 'pong'}` (`public/js/heartbeat.js` reconnects when unanswered)
 
 Server → Client:
 - `{type: 'data', data: base64}` — terminal output

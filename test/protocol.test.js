@@ -15,6 +15,10 @@ test('scroll messages are validated', () => {
   for (const lines of [0, 1.5, '3', 1e9, null]) assert.equal(parse({ type: 'scroll', lines }), null, String(lines));
 });
 
+test('ping is accepted', () => {
+  assert.deepEqual(parse({ type: 'ping' }), { type: 'ping' });
+});
+
 test('malformed messages are dropped', () => {
   for (const bad of ['x', 'null', '5', { type: 'data' }, { type: 'data', data: 5 }, { type: 'resize', cols: 0, rows: 24 },
     { type: 'resize', cols: '80', rows: 24 }, { type: 'resize', cols: 80.5, rows: 24 }, { type: 'resize', cols: 80, rows: 1e9 }]) {

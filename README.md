@@ -38,7 +38,7 @@ Sessions run inside **tmux** — switching apps on your phone doesn't kill your 
 - **server.js** — Node.js entry point; wires up Express, the WebSocket server, and the `lib/` modules below. Serves the PWA and bridges WebSocket connections to a local pty via `node-pty`. No SSH — talks to the shell directly.
 - **lib/** — `tmux.js` (session helpers + keybind detection), `routes.js` (REST API), `wsHandler.js` (per-connection pty/tmux bridge).
 - **public/index.html** — Single-file PWA shell with xterm.js terminal, custom 3-page keyboard, floating status pill, and settings panel. No build step.
-- **public/js/** — Frontend logic as native ES modules (no bundler): `terminal.js`, `connection.js`, `scroll.js`, `swipe.js`, `keyboard.js`, `session-picker.js`, `settings-panel.js`, `ws-io.js`, `settings-store.js`. `public/app.js` just imports them.
+- **public/js/** — Frontend logic as native ES modules (no bundler): `terminal.js`, `connection.js`, `scroll.js`, `swipe.js`, `heartbeat.js`, `keyboard.js`, `session-picker.js`, `settings-panel.js`, `ws-io.js`, `settings-store.js`. `public/app.js` just imports them.
 - **tmux** — Keeps your shell alive when the WebSocket drops. Reconnecting re-attaches to the same session.
 - **Tailscale** — Private encrypted network between your devices. Each Mac gets a stable `100.x.x.x` IP — no port forwarding, no public exposure.
 - **.env** — Optional per-machine config. Only needed if you want a non-default port. Never committed to git.
