@@ -49,6 +49,14 @@ function applyKbState() {
   statusBar.classList.toggle('pill-hidden', kbState.keyboardOpen);
 }
 
+// Key height depends on the viewport, so re-measure after rotation or resize;
+// a stale height hides the top key row behind the toolbar.
+window.addEventListener('resize', () => {
+  if (kbState.nativeMode || !kbState.keyboardOpen) return;
+  invalidateKeyCache();
+  applyKbState();
+});
+
 // Refit terminal after keyboard transition completes
 kbKeyboard.addEventListener('transitionend', () => { invalidateKeyCache(); scheduleFit(); });
 

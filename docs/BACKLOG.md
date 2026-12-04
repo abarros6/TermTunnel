@@ -27,7 +27,7 @@ Connect times vary by 20+ ms between runs: compare medians of at least 12.
 | 5 | 1 | Binary WebSocket frames instead of base64 JSON; WebGL renderer | *(read)* | open |
 | 6 | 1 | Bundle xterm and fonts locally | CDN asset is the slowest load | needs-me |
 | 7 | 2 | Swipe-to-scroll with momentum, replacing the scroll pill | At most one message per frame (was one per line). Checked in desktop Chrome with synthetic touches: history, flick, ↓, typing, `less` | done |
-| 8 | 3 | Layout: safe areas, rotation, small and large phones | not audited on device | open |
+| 8 | 3 | Layout: rotation, small and large phones | Iframe tests at 320x568 to 932 tall and landscape: nothing clipped on open. Rotating with the keyboard open kept a stale height (top key row hidden, or 40 px wasted); fixed. Safe areas need a device | done |
 | 9 | 3 | Long-press `Esc` uses touch events, may dismiss native keyboard | *(read)* noted in CLAUDE.md | open |
 | 10 | 4 | Heartbeat to detect dead sockets | Reproduced with a freezing proxy: still "connected" 30 s after death. Now reconnects within 15 s; server drops silent clients within 60 s (that part untested) | done |
 | 11 | 4 | Flow control for output floods | Ctrl-C during `yes` on a throttled link: 200 KB/s 20.9 s -> 0.34 s; 50 KB/s >60 s -> 0.74 s; 2 MB/s unchanged 0.16 s. Throttle is a simple proxy, not a real mobile link | done |
@@ -39,9 +39,11 @@ Connect times vary by 20+ ms between runs: compare medians of at least 12.
 | 18 | 2 | ↓ button can appear after swiping down inside a full-screen app | *(read)* client only estimates position | open |
 | 19 | 4 | The × on a session kills it with one tap, no confirmation | Seen in browser | open |
 | 20 | 1 | One new-session connect took 4.9 s | Seen once in ~50 runs, cause unknown; 24 repeats were ~66 ms | open |
+| 21 | 3 | Landscape leaves only 105-147 px of terminal with the keyboard open; consider a compact keyboard | Measured in iframe | open |
 | 17 | 4 | Update check says "0 commits behind" instead of up to date when local is ahead | Seen: `upToDate:false, behind:0` | open |
 
 ## Needs me
+- Phone: open the keyboard, rotate both ways; check keys, toolbar and the notch/home-indicator areas.
 - Phone on cellular: run `yes`, press Ctrl then C; it should stop within about a second. Reopen the app after restarting the server so it loads the new page.
 - Phone: background the app, switch between Wi-Fi and cellular, come back; it should recover within a few seconds without false reconnects on a slow link.
 - Should × ask for confirmation before killing a session (item 19)?
