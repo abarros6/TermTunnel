@@ -79,14 +79,15 @@ export function setError(msg) {
 }
 
 // ── WebSocket connection ──────────────────────────────────
-export function connect(session = 'termtunnel') {
+// onOutput, if given, runs once the first output has been drawn.
+export function connect(session = 'termtunnel', onOutput) {
   clearTimeout(reconnectTimer);
   heartbeat.stop();
   const prevWs = getWs();
   if (prevWs) { prevWs.onclose = prevWs.onmessage = prevWs.onerror = null; prevWs.close(); setWs(null); }
 
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const url = `${proto}//${ORIGIN_HOST}:${ORIGIN_PORT}/ws?session=${encodeURIComponent(session)}&flow=1`;
+  const url = `${proto}//${ORIGIN_HOST}:${ORIGIN_PORT}/ws?session=${encodeURIComponent(session)}&flow=1&cols=${term.cols}&rows=${term.rows}`;
 
   setStatus('connecting');
   setError('');
@@ -130,6 +131,8 @@ export function connect(session = 'termtunnel') {
       term.write(decoded, () => {
         onDrawn(decoded.length);
         requestAnimationFrame(() => latency.drawn()); // after it is painted
+        onOutput?.();
+        onOutput = null;
       });
     } else if (msg.type === 'status') {
       if (msg.data === 'connected') {
@@ -169,9 +172,9 @@ export function connect(session = 'termtunnel') {
 }
 
 // Reset backoff state and connect — used for user-initiated (re)connects.
-export function reconnect(session = 'termtunnel') {
+export function reconnect(session = 'termtunnel', onOutput) {
   reconnectAttempts = 0;
-  connect(session);
+  connect(session, onOutput);
 }
 
 // Cleanly tear down the socket without triggering auto-reconnect — used when

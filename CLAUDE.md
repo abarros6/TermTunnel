@@ -27,6 +27,7 @@ iPhone/Android (Safari/Chrome PWA + xterm.js) → WebSocket → Node.js server �
   - `session-picker.js` — connect-overlay session list (fetch/select/kill/create) and the initial connect.
   - `settings-panel.js` — settings UI, version/update check, reconnect/switch-session actions.
   - `settings-store.js` — localStorage persistence for settings and last-used connection.
+  - `session-switch.js` — sideways swipe on the terminal to move between tmux sessions (alphabetical, wraps); `swipe-sessions.js` holds the testable decisions. `scroll.js` decides whether a touch is a scroll or a switch.
   - `latency.js` — network, echo and per-stage key timings shown in Settings.
   - `key-popup.js`, `key-repeat.js`, `key-hit.js`, `shift.js` — pop-up preview, per-finger hold-to-repeat, gap hit testing, one-shot/locked Shift (testable logic used by `keyboard.js`).
   - `perf.js` — dev-only input-latency instrumentation, off by default. Enable with `?perf=1` (persists to `localStorage.termtunnel_perf`) to log pointerdown→pressed-class, pointerdown→dispatch-done, and send→terminal-output timings to the console. Every call is a single boolean check when disabled, so it's safe to leave inline in the keyboard hot path.
@@ -39,7 +40,7 @@ iPhone/Android (Safari/Chrome PWA + xterm.js) → WebSocket → Node.js server �
 
 ## Message Protocol (WebSocket)
 
-Connection: `ws(s)://host:port/ws?session=<session-name>&flow=1` (`flow=1`: the client sends `{type: 'ack', chars}` as it draws, and the server pauses the pty when too far ahead — `lib/flow.js`)
+Connection: `ws(s)://host:port/ws?session=<session-name>&flow=1&cols=<n>&rows=<n>` (`cols`/`rows`: initial pty size; `flow=1`: the client sends `{type: 'ack', chars}` as it draws, and the server pauses the pty when too far ahead — `lib/flow.js`)
 
 All messages are JSON (messages over 512 bytes are compressed with permessage-deflate):
 
