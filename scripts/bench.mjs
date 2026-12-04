@@ -19,10 +19,12 @@ const quantile = (xs, q) => [...xs].sort((a, b) => a - b)[Math.floor((xs.length 
 function client(session) {
   const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws?session=${session}`);
   let buf = '';
+  const stats = { messages: 0 };
   let waiter = null;
   ws.on('message', (raw) => {
     const m = JSON.parse(raw);
     if (m.type !== 'data') return;
+    stats.messages++;
     buf += Buffer.from(m.data, 'base64').toString();
     if (waiter && waiter.match.test(buf)) { const w = waiter; waiter = null; w.done(); }
   });
@@ -33,7 +35,7 @@ function client(session) {
     waiter = { match, done: () => { clearTimeout(t); done(); } };
   });
   const open = new Promise((r, j) => { ws.once('open', r); ws.once('error', j); });
-  return { ws, send, waitFor, open };
+  return { ws, send, waitFor, open, stats };
 }
 
 // Time from opening the socket until the shell inside tmux runs a command.
@@ -74,6 +76,7 @@ try {
   await sleep(300);
 
   const done = c.waitFor(/DONE-42/, 60000);
+  const before = c.stats.messages;
   const t0 = performance.now();
   c.send('seq 1 300000; echo DONE-$((6*7))\r');
   await done;
@@ -84,7 +87,7 @@ try {
   console.log(`connect (new session):      ${ms(fresh.ms)}`);
   console.log(`connect (existing session): ${ms(again.ms)}`);
   console.log(`keystroke echo p50 / p95:   ${ms(quantile(echo, 0.5))} / ${ms(quantile(echo, 0.95))}`);
-  console.log(`seq 1 300000:               ${ms(bulk)}`);
+  console.log(`seq 1 300000:               ${ms(bulk)} (${c.stats.messages - before} messages)`);
 } finally {
   server.kill();
   try { execFileSync('tmux', ['kill-server'], { env, stdio: 'ignore' }); } catch {}

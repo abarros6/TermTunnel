@@ -15,7 +15,7 @@ iPhone/Android (Safari/Chrome PWA + xterm.js) → WebSocket → Node.js server �
 - **lib/routes.js** — REST API: `/health`, `/api/version`, `/api/check-update`, `/api/peers` (Tailscale peer discovery, probes each peer for a running TermTunnel instance), `/api/sessions` (list/kill tmux sessions).
 - **lib/origin.js** — Always-on `Origin`/`Host` check for HTTP and WS upgrades (cross-site and DNS-rebinding protection). Custom domains need `TERMTUNNEL_ALLOWED_HOSTS`.
 - **lib/protocol.js** — Validates client WS messages; malformed ones are dropped.
-- **lib/wsHandler.js** — Per-connection WS handler. Spawns a local pty via `node-pty`, execs into a tmux session for persistence via `lib/tmux.js`, buffers PTY output and flushes every 16ms to reduce WebSocket message rate.
+- **lib/wsHandler.js** — Per-connection WS handler. Spawns a local pty via `node-pty`, execs into a tmux session for persistence via `lib/tmux.js`, sends PTY output at once when idle and batches bursts into 16ms windows (`lib/outputBatcher.js`).
 - **public/index.html** — Single-page PWA shell. No build step. Loads xterm.js from CDN. Contains the connect screen (with tmux session picker), xterm terminal, custom 3-page keyboard, floating status pill, and settings panel.
 - **public/app.js** — Slim entry point; imports the modules below for their side effects (each wires its own DOM listeners on import).
 - **public/js/** — Frontend logic as native ES modules (no bundler, loaded directly by the browser):
