@@ -39,11 +39,12 @@ Connect times vary by 20+ ms between runs: compare medians of at least 12.
 | 18 | 2 | ↓ button can appear after swiping down inside a full-screen app | *(read)* client only estimates position | open |
 | 19 | 4 | The × on a session kills it with one tap, no confirmation | Seen in browser | open |
 | 20 | 1 | One new-session connect took 4.9 s | Seen once in ~50 runs, cause unknown; 24 repeats were ~66 ms | open |
-| 21 | 3 | Landscape leaves only 105-147 px of terminal with the keyboard open; consider a compact keyboard | Measured in iframe | open |
+| 21 | 3 | Landscape leaves only 105-147 px of terminal with the keyboard open; consider a compact keyboard | Compact landscape keys (48/38 -> 30 px): terminal 147 -> 210 px at 844x390, 126 -> 189 at 667x375 | done |
 | 22 | 5 | `termtunnel` command: not installed by setup, and `url` printed `http://<ip>:` without a `PORT` line | Reproduced; fixed, with `link` subcommand and QR in `url`. `setup.sh` step not run | done |
 | 17 | 4 | Update check says "0 commits behind" instead of up to date when local is ahead | Seen: `upToDate:false, behind:0` | open |
 
 ## Needs me
+- Phone, landscape: are 30 px keys comfortable to hit?
 - Run `bash setup.sh` on a clean machine or user account: first-run install, including the new command step, is untested.
 - Phone: open the keyboard, rotate both ways; check keys, toolbar and the notch/home-indicator areas.
 - Phone on cellular: run `yes`, press Ctrl then C; it should stop within about a second. Reopen the app after restarting the server so it loads the new page.

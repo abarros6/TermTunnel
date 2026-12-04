@@ -771,3 +771,15 @@
     }
     .tp-item:last-child { border-bottom: none; }
     .tp-item.highlighted { background: rgba(0,255,159,0.1); color: var(--green); }
+
+    /* ── Short landscape (phones): a compact keyboard leaves room for the terminal ── */
+    @media (orientation: landscape) and (max-height: 500px) {
+      :root {
+        --key-h: 30px;
+        --toolbar-h: 32px;
+        --kb-font-size: 16px;
+      }
+      .kb-page { padding-top: 5px; }
+      .kb-row { margin-bottom: 5px; }
+      .kb-key-return { font-size: 20px; }
+    }
