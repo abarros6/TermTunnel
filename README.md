@@ -137,6 +137,19 @@ In Safari: **Share** → **Add to Home Screen** → name it (e.g. "MacBook Pro")
 
 ---
 
+## The `termtunnel` Command
+
+Setup puts `termtunnel` on your PATH (to install it by hand: `bash bin/termtunnel link`).
+
+```bash
+termtunnel url       # connection URL and QR code
+termtunnel status    # is the service running?
+termtunnel logs      # follow the server log
+termtunnel restart   # restart the service
+```
+
+---
+
 ## Using the App
 
 ### Status bar

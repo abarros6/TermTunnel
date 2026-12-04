@@ -23,7 +23,8 @@ usage() {
   echo "  restart   Restart the server"
   echo "  status    Show server status"
   echo "  logs      Tail server logs"
-  echo "  url       Print the connection URL (Tailscale)"
+  echo "  url       Print the connection URL (Tailscale) and QR code"
+  echo "  link      Put this command on your PATH [directory]"
   echo "  run       Run the server directly in the foreground"
 }
 
@@ -60,10 +61,34 @@ case "${1:-}" in
     tail -f "$HOME/.termtunnel/server.log"
     ;;
   url)
-    TS_BIN="$(which tailscale 2>/dev/null || echo "/Applications/Tailscale.app/Contents/MacOS/Tailscale")"
-    TS_IP="$("$TS_BIN" ip -4 2>/dev/null || echo "tailscale-not-running")"
-    PORT="$(cd "$PROJECT_DIR" && grep -E '^PORT=' .env 2>/dev/null | cut -d= -f2 || echo "3000")"
-    echo "http://${TS_IP}:${PORT}"
+    TS_BIN="$(command -v tailscale || echo "/Applications/Tailscale.app/Contents/MacOS/Tailscale")"
+    TS_IP="$("$TS_BIN" ip -4 2>/dev/null | head -1 || true)"
+    if [[ -z "$TS_IP" ]]; then
+      echo "Tailscale is not installed or not connected." >&2
+      exit 1
+    fi
+    PORT="$(sed -n 's/^PORT=//p' "$PROJECT_DIR/.env" 2>/dev/null | tail -1 | tr -d "\"' \r" || true)"
+    URL="http://${TS_IP}:${PORT:-3000}"
+    echo "$URL"
+    if command -v qrencode >/dev/null; then qrencode -t UTF8 "$URL"; fi
+    ;;
+  link)
+    if [[ -n "${2:-}" ]]; then
+      DIR="$2"
+    elif command -v brew >/dev/null; then
+      DIR="$(brew --prefix)/bin"
+    else
+      DIR="$HOME/.local/bin"
+    fi
+    TARGET="$DIR/termtunnel"
+    # Only ever create the link, or update one that already points at a termtunnel script.
+    if [[ -e "$TARGET" || -L "$TARGET" ]] && [[ "$(readlink "$TARGET" || true)" != */bin/termtunnel ]]; then
+      echo "$TARGET already exists and is not a TermTunnel link; leaving it alone." >&2
+      exit 1
+    fi
+    mkdir -p "$DIR"
+    ln -sfn "$PROJECT_DIR/bin/termtunnel" "$TARGET"
+    echo "Linked $TARGET"
     ;;
   run)
     cd "$PROJECT_DIR"
