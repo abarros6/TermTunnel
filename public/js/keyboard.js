@@ -6,6 +6,7 @@ import { scheduleFit, setNativeInputMode, blurNativeInput, isNativeInputFocused 
 import { resetScroll } from './scroll.js';
 import { markStart, checkpoint } from './perf.js';
 import { latency } from './latency.js';
+import { showKeyPopup, hideKeyPopup } from './key-popup.js';
 import { loadSettings } from './settings-store.js';
 
 const kbKeyboard   = document.getElementById('kb-keyboard');
@@ -321,10 +322,12 @@ function isDataKey(el) {
 
 function pressKey(key, e) {
   key.setPointerCapture?.(e.pointerId);
+  if (kbKeyboard.contains(key)) showKeyPopup(key, kbState.shiftActive, e.pointerId);
   key.classList.add('pressed');
 
   const release = () => {
     key.classList.remove('pressed');
+    hideKeyPopup(e.pointerId);
     kbStopRepeat();
     if (key.hasPointerCapture?.(e.pointerId)) {
       try { key.releasePointerCapture(e.pointerId); } catch {}

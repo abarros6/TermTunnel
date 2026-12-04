@@ -619,8 +619,31 @@
        is immediate — it overrides the transition above with a more specific
        selector. :active is kept as a harmless fallback (e.g. mouse testing). */
     .kb-key:active,
-    .kb-key.pressed { background: #2a3a52; }
+    .kb-key.pressed { background: #3a4d6b; }
     .kb-key.pressed { transition: none; }
+
+    /* Preview above the pressed key (js/key-popup.js). No transition: it must
+       appear on the first frame. */
+    #key-popup {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 55;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #3a4d6b;
+      border: 1px solid #5a7092;
+      border-radius: 8px;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.5);
+      color: #fff;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: calc(var(--kb-font-size) * 1.45);
+      pointer-events: none;
+      opacity: 0;
+      will-change: transform, opacity;
+    }
+    #key-popup.open { opacity: 1; }
 
     .kb-key-wide   { flex: 0 0 14vw; }
     .kb-key-return {

@@ -64,6 +64,10 @@ Candidates for `tap`, none confirmed:
 - `touch-action`: keys use `manipulation`; the gaps between keys do not (unmeasured).
 - Not latency but perception: the pressed colour is faint (`#1c2635` to `#2a3a52`) and under the finger.
 
+Feel items:
+- Key pop-up preview and a brighter pressed colour: done (desktop checked; phone untested).
+- Rollover with two thumbs, hit areas and gaps, repeat/shift/page behaviour, Native Keyboard mode: open.
+
 ## Needs me
 - Loop stopped after 13 iterations. Open items 16, 18 and 20 are best taken up after the phone testing below.
 - Item 9: check long-press Esc with the native keyboard.
