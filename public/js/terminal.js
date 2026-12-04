@@ -2,7 +2,7 @@
 import { loadSettings } from './settings-store.js';
 import { getWs, sendData, sendMsg } from './ws-io.js';
 import { resetScroll } from './scroll.js';
-import { invalidateKeyCache, isCtrlActive, consumeCtrl } from './keyboard.js';
+import { invalidateKeyCache, isCtrlActive, consumeCtrl, shiftReturn } from './keyboard.js';
 
 const settings = loadSettings();
 
@@ -105,5 +105,5 @@ term.onData((data) => {
     sendData(String.fromCharCode(data.toLowerCase().charCodeAt(0) - 96));
     return;
   }
-  sendData(data);
+  sendData(shiftReturn(data));
 });

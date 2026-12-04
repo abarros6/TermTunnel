@@ -287,6 +287,14 @@ function findNearestKey(x, y) {
   return nearestByEdge(kbKeyCache.all.filter((k) => k.isData), x, y)?.el ?? null;
 }
 
+// Toolbar ⇧ + Return starts a new line without sending (Esc Return), which
+// Claude Code and zsh both understand. Also used for the native keyboard.
+export function shiftReturn(data) {
+  if (data !== '\r' || !kbState.tbShiftActive) return data;
+  clearTbShift();
+  return '\x1b\r';
+}
+
 // Shared dispatch logic
 function kbDispatch(key) {
   resetScroll();
@@ -303,6 +311,7 @@ function kbDispatch(key) {
     applyShift();
   } else {
     payload = key.dataset.send;
+    payload = shiftReturn(payload);
   }
   sendData(payload);
   // As on iOS, a space typed on a number or symbol page returns to letters.

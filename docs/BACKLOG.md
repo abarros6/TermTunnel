@@ -85,9 +85,12 @@ Uses `"tui": "fullscreen"` here: alternate screen with SGR mouse, so swipes beco
 - One wheel tick moves one line.
 - Wheel events now go straight into the pty. During a 30-step swipe the screen kept moving about 105 ms after the last step instead of 250-350 ms, longest stall 54 ms instead of 100-115 (2 x 12 runs each; one earlier run of the old path measured only 97 ms).
 - First movement is about 60 ms either way: Claude Code's own redraw (shell: about 25 ms).
-- Open: one step redraws in two parts about 17 ms apart (possible flicker); keyboard needs for Claude Code (newline, Esc twice, Shift+Tab) unchecked on a phone; copying text.
+- Redraws over 1 KB were sent to the phone in two halves 16 ms apart, because the pty delivers about 1 KB per read. A large first read now waits 2 ms for the rest: 42 of 45 scroll redraws arrived whole (0 of 45 before). Small output such as a keystroke echo is not delayed.
+- Toolbar ⇧ then Return adds a new line without sending (checked against Claude Code: Esc Return).
+- Open: Esc twice, Shift+Tab and the new-line key unchecked on a phone; copying text.
 
 ## Needs me
+- Claude Code: scroll a long reply and watch for half-drawn frames; type a line, tap ⇧ then Return, type another, and check nothing was sent.
 - Scroll: where does it lag (shell history, or inside vim, Claude Code and the like)? Late to start, choppy, or keeps moving after you stop? Send the `scroll` and `network` lines after a few swipes.
 Keyboard feel (PR #13), on the iPhone after merging and restarting:
 1. Close and reopen the app. Type about 50 letters with one thumb at an idle prompt, close the keyboard, open Settings, send all seven Latency lines.
