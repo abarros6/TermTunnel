@@ -6,6 +6,10 @@ import { scheduleFit, setNativeInputMode, blurNativeInput, isNativeInputFocused 
 import { resetScroll } from './scroll.js';
 import { markStart, checkpoint } from './perf.js';
 import { latency } from './latency.js';
+import { showKeyPopup, hideKeyPopup } from './key-popup.js';
+import { createKeyRepeat } from './key-repeat.js';
+import { nearestByEdge } from './key-hit.js';
+import { createShift } from './shift.js';
 import { loadSettings } from './settings-store.js';
 
 const kbKeyboard   = document.getElementById('kb-keyboard');
@@ -21,8 +25,7 @@ const kbState = {
   toolbarOpen: false,
   keyboardOpen: false,
   ctrlActive: false,
-  shiftActive: false,
-  // Sticky toolbar Shift — distinct from shiftActive above (which capitalizes
+  // Sticky toolbar Shift — distinct from the grid Shift (shift.js, capitalizes
   // grid letter keys). This one modifies Tab/Arrow toolbar presses, since a
   // real device keyboard's own Shift key already handles capitalization but
   // has no way to reach the terminal's Shift+Tab (back-tab) or Shift+Arrow.
@@ -235,25 +238,26 @@ function resolveToolbarPayload(key) {
   return raw;
 }
 
-// Sticky Shift — single class toggle instead of mutating 27 key labels
+// Shift — class toggles instead of mutating 27 key labels
 const kbQwertyPage = document.getElementById('kb-page-qwerty');
+const shift = createShift();
+function applyShift() {
+  const on = shift.mode !== 'off';
+  kbShiftKey.classList.toggle('active', on);
+  kbShiftKey.classList.toggle('locked', shift.mode === 'locked');
+  kbQwertyPage.classList.toggle('shifted', on);
+}
 kbShiftKey.addEventListener('pointerdown', (e) => {
   e.stopPropagation();
-  kbState.shiftActive = !kbState.shiftActive;
-  kbShiftKey.classList.toggle('active', kbState.shiftActive);
-  kbQwertyPage.classList.toggle('shifted', kbState.shiftActive);
+  shift.tap();
+  applyShift();
 });
 
 // Key repeat state (for hold-to-repeat keys like ⌫)
-let kbRepeatDelay = null;
-let kbRepeatInterval = null;
-function kbStopRepeat() {
-  clearTimeout(kbRepeatDelay);
-  clearInterval(kbRepeatInterval);
-  kbRepeatDelay = kbRepeatInterval = null;
+const kbRepeat = createKeyRepeat();
+for (const type of ['pointerup', 'pointercancel']) {
+  document.addEventListener(type, (e) => kbRepeat.release(e.pointerId));
 }
-document.addEventListener('pointerup',     kbStopRepeat);
-document.addEventListener('pointercancel', kbStopRepeat);
 
 // ── Nearest-key hit testing ───────────────────────────────
 let kbKeyCache = null; // { pageId: string, keys: [{el, cx, cy}] }
@@ -267,7 +271,7 @@ function findNearestKey(x, y) {
     const all = Array.from(activePage.querySelectorAll('.kb-key')).map(el => {
       const r = el.getBoundingClientRect();
       const isData = el.hasAttribute('data-char') || el.hasAttribute('data-send');
-      return { el, r, isData, cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
+      return { el, r, isData };
     });
     kbKeyCache = { pageId: activePage.id, all };
   }
@@ -279,14 +283,16 @@ function findNearestKey(x, y) {
       return k.isData ? k.el : null;
     }
   }
-  // Fallback: nearest center for taps in the gaps between keys (data keys only)
-  let nearest = null, minDist = Infinity;
-  for (const k of kbKeyCache.all) {
-    if (!k.isData) continue;
-    const d = (x - k.cx) ** 2 + (y - k.cy) ** 2;
-    if (d < minDist) { minDist = d; nearest = k.el; }
-  }
-  return nearest;
+  // Fallback for taps in the gaps between keys (data keys only)
+  return nearestByEdge(kbKeyCache.all.filter((k) => k.isData), x, y)?.el ?? null;
+}
+
+// Toolbar ⇧ + Return starts a new line without sending (Esc Return), which
+// Claude Code and zsh both understand. Also used for the native keyboard.
+export function shiftReturn(data) {
+  if (data !== '\r' || !kbState.tbShiftActive) return data;
+  clearTbShift();
+  return '\x1b\r';
 }
 
 // Shared dispatch logic
@@ -294,22 +300,22 @@ function kbDispatch(key) {
   resetScroll();
   let payload;
   if (key.dataset.char !== undefined) {
-    const ch = kbState.shiftActive ? key.dataset.char.toUpperCase() : key.dataset.char;
+    const ch = shift.mode !== 'off' ? key.dataset.char.toUpperCase() : key.dataset.char;
     if (kbState.ctrlActive) {
       payload = String.fromCharCode(ch.toLowerCase().charCodeAt(0) - 96);
       clearCtrl();
     } else {
       payload = ch;
     }
-    if (kbState.shiftActive) {
-      kbState.shiftActive = false;
-      kbShiftKey.classList.remove('active');
-      kbQwertyPage.classList.remove('shifted');
-    }
+    shift.typed();
+    applyShift();
   } else {
     payload = key.dataset.send;
+    payload = shiftReturn(payload);
   }
   sendData(payload);
+  // As on iOS, a space typed on a number or symbol page returns to letters.
+  if (payload === ' ' && !kbQwertyPage.classList.contains('active')) showKbPage('kb-page-qwerty');
 }
 
 // Hot path: identify key → immediate pressed state → resolve & send.
@@ -321,11 +327,13 @@ function isDataKey(el) {
 
 function pressKey(key, e) {
   key.setPointerCapture?.(e.pointerId);
+  if (kbKeyboard.contains(key)) showKeyPopup(key, shift.mode !== 'off', e.pointerId);
   key.classList.add('pressed');
 
   const release = () => {
     key.classList.remove('pressed');
-    kbStopRepeat();
+    hideKeyPopup(e.pointerId);
+    kbRepeat.release(e.pointerId);
     if (key.hasPointerCapture?.(e.pointerId)) {
       try { key.releasePointerCapture(e.pointerId); } catch {}
     }
@@ -334,7 +342,18 @@ function pressKey(key, e) {
   key.addEventListener('pointercancel', release, { once: true });
 }
 
+// Fingers currently down, so timings taken with two thumbs are kept apart.
+const fingers = new Set();
+document.addEventListener('pointerdown', (e) => fingers.add(e.pointerId), true);
+for (const type of ['pointerup', 'pointercancel']) {
+  document.addEventListener(type, (e) => fingers.delete(e.pointerId), true);
+}
+kbKeyboard.addEventListener('touchstart', (e) => {
+  if (e.touches.length === 1) latency.add('touch', performance.now() - e.timeStamp);
+}, { passive: true });
+
 kbKeyboard.addEventListener('pointerdown', (e) => {
+  const entered = performance.now();
   const t0 = markStart();
 
   // Fast path: the pointer landed directly on a real key element — no rect
@@ -343,7 +362,8 @@ kbKeyboard.addEventListener('pointerdown', (e) => {
   let key = e.target.closest('.kb-key');
   if (!isDataKey(key)) key = findNearestKey(e.clientX, e.clientY);
   if (!isDataKey(key)) return;
-  latency.tap(performance.now() - e.timeStamp);
+  const alone = fingers.size <= 1;
+  latency.add(alone ? 'tap' : '2-thumb', entered - e.timeStamp);
 
   e.preventDefault(); // block iOS text selection, callout, and system highlight
 
@@ -352,14 +372,22 @@ kbKeyboard.addEventListener('pointerdown', (e) => {
 
   kbDispatch(key);
   checkpoint(t0, 'dispatch-done');
+  latency.add('work', performance.now() - entered);
+  // A task queued from the next frame callback runs just after that frame is
+  // painted. The display adds more time that the page cannot see.
+  if (alone) {
+    requestAnimationFrame(() => setTimeout(() => latency.add('paint', performance.now() - e.timeStamp)));
+  }
 
   if (key.hasAttribute('data-repeat')) {
-    kbStopRepeat();
-    kbRepeatDelay = setTimeout(() => {
-      kbRepeatInterval = setInterval(() => sendData(key.dataset.send), 80);
-    }, 320);
+    kbRepeat.start(e.pointerId, () => sendData(key.dataset.send));
   }
 }, { passive: false });
+
+// No toolbar button may take focus: in native-keyboard mode that blurs xterm's
+// textarea and closes the keyboard. Focus moves on mousedown, which touch input
+// also fires, so this covers every button, long-press ones included.
+kbToolbar.addEventListener('mousedown', (e) => e.preventDefault());
 
 // Toolbar key dispatch (data-lp buttons manage their own long-press gesture
 // below and are skipped here; Ctrl has no data-send and is handled by its own
@@ -372,7 +400,9 @@ kbToolbar.addEventListener('pointerdown', (e) => {
   e.stopPropagation();
   pressKey(key, e);
   resetScroll();
-  sendData(resolveToolbarPayload(key));
+  const payload = resolveToolbarPayload(key); // sticky modifiers are used up here
+  sendData(payload);
+  if (key.hasAttribute('data-repeat')) kbRepeat.start(e.pointerId, () => sendData(payload));
 }, { passive: false });
 
 document.getElementById('tb-hide-kb').addEventListener('pointerdown', (e) => {

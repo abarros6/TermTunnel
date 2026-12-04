@@ -3,7 +3,7 @@
 import { getWs, setWs, sendMsg } from './ws-io.js';
 import { createHeartbeat } from './heartbeat.js';
 import { term, doFit } from './terminal.js';
-import { resetScroll } from './scroll.js';
+import { resetScroll, onHistory } from './scroll.js';
 import { loadSettings, loadConn } from './settings-store.js';
 import { noteReceive } from './perf.js';
 import { latency } from './latency.js';
@@ -122,6 +122,8 @@ export function connect(session = 'termtunnel') {
 
     if (msg.type === 'pong') {
       latency.pong();
+    } else if (msg.type === 'history') {
+      onHistory(msg.data === null ? null : decodeURIComponent(escape(atob(msg.data))), msg.rows);
     } else if (msg.type === 'data') {
       const decoded = decodeURIComponent(escape(atob(msg.data)));
       noteReceive();

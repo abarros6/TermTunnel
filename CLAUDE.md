@@ -15,19 +15,20 @@ iPhone/Android (Safari/Chrome PWA + xterm.js) → WebSocket → Node.js server �
 - **lib/routes.js** — REST API: `/health`, `/api/version`, `/api/check-update`, `/api/peers` (Tailscale peer discovery, probes each peer for a running TermTunnel instance), `/api/sessions` (list/kill tmux sessions).
 - **lib/origin.js** — Always-on `Origin`/`Host` check for HTTP and WS upgrades (cross-site and DNS-rebinding protection). Custom domains need `TERMTUNNEL_ALLOWED_HOSTS`.
 - **lib/protocol.js** — Validates client WS messages; malformed ones are dropped.
-- **lib/wsHandler.js** — Per-connection WS handler. Spawns a local pty via `node-pty`, runs a tmux client in it (via `shell -i -c`, no typed commands) for persistence via `lib/tmux.js`, sends PTY output at once when idle and batches bursts into 16ms windows (`lib/outputBatcher.js`).
+- **lib/wsHandler.js** — Per-connection WS handler. Spawns a local pty via `node-pty`, runs a tmux client in it (via `shell -i -c`, no typed commands) for persistence via `lib/tmux.js`, sends PTY output at once when idle and batches bursts into 16ms windows (a large first read waits 2ms for the rest of its redraw; `lib/outputBatcher.js`).
 - **public/index.html** — Single-page PWA shell. No build step. Loads xterm.js from CDN. Contains the connect screen (with tmux session picker), xterm terminal, custom 3-page keyboard, floating status pill, and settings panel.
 - **public/app.js** — Slim entry point; imports the modules below for their side effects (each wires its own DOM listeners on import).
 - **public/js/** — Frontend logic as native ES modules (no bundler, loaded directly by the browser):
   - `ws-io.js` — owns the live WebSocket reference; raw `sendData`/`sendMsg`.
   - `terminal.js` — xterm.js instance, fit/resize handling.
   - `connection.js` — connect/reconnect/backoff, status dot, reconnect toast, connect overlay.
-  - `scroll.js` — swipe-to-scroll gestures (`swipe.js` holds the testable momentum logic) and the back-to-bottom button; `lib/scroll.js` does the scrolling in tmux.
+  - `scroll.js` — swipe-to-scroll gestures (`swipe.js` holds the testable momentum logic) and the back-to-bottom button. In the shell it fetches a history snapshot that `history-view.js` (+ `ansi.js`) shows as natively scrolled page content; in full-screen apps `lib/scroll.js` scrolls through tmux.
   - `keyboard.js` — the custom on-screen keyboard, its toolbar, and the toolbar's long-press popups.
   - `session-picker.js` — connect-overlay session list (fetch/select/kill/create) and the initial connect.
   - `settings-panel.js` — settings UI, version/update check, reconnect/switch-session actions.
   - `settings-store.js` — localStorage persistence for settings and last-used connection.
-  - `latency.js` — network / echo / tap timings shown in Settings.
+  - `latency.js` — network, echo and per-stage key timings shown in Settings.
+  - `key-popup.js`, `key-repeat.js`, `key-hit.js`, `shift.js` — pop-up preview, per-finger hold-to-repeat, gap hit testing, one-shot/locked Shift (testable logic used by `keyboard.js`).
   - `perf.js` — dev-only input-latency instrumentation, off by default. Enable with `?perf=1` (persists to `localStorage.termtunnel_perf`) to log pointerdown→pressed-class, pointerdown→dispatch-done, and send→terminal-output timings to the console. Every call is a single boolean check when disabled, so it's safe to leave inline in the keyboard hot path.
   - A few of these import each other cyclically (e.g. `terminal.js` ↔ `keyboard.js`, `terminal.js` ↔ `scroll.js`) — safe here because every cross-module call happens inside a deferred event-handler callback, never at a module's own top level, and the exported names involved are all `function` declarations (hoisted before any module body evaluates) rather than `const` bindings.
 - **public/manifest.json** — PWA manifest for standalone display and home screen install.
@@ -47,6 +48,7 @@ Client → Server:
 - `{type: 'resize', cols, rows}` — terminal resize
 - `{type: 'scroll', lines}` — swipe scroll (positive = back into history)
 - `{type: 'scroll-end'}` — return to the live prompt
+- `{type: 'history'}` — ask for scrollback; answered by `{type: 'history', rows, data}` (`data: null` in full-screen apps)
 - `{type: 'ping'}` — heartbeat; the server answers `{type: 'pong'}` (`public/js/heartbeat.js` reconnects when unanswered)
 
 Server → Client:

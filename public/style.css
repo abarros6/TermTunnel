@@ -190,6 +190,18 @@
     }
 
     .xterm { height: 100%; }
+    /* Local scrollback (js/history-view.js), laid over the terminal. */
+    #history-view {
+      position: absolute;
+      z-index: 5;
+      overflow: hidden auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      white-space: pre;
+      user-select: none;
+      -webkit-user-select: none;
+    }
     #terminal { touch-action: none; } /* swipes are handled by js/scroll.js */
     .xterm-viewport { background: var(--bg) !important; }
 
@@ -576,6 +588,9 @@
       -webkit-user-select: none;
       user-select: none;
       -webkit-touch-callout: none;
+      /* No pinch, pan or double-tap zoom anywhere on the keyboard, gaps
+         included: a gesture takes the touch away from the keys. */
+      touch-action: none;
     }
     #kb-keyboard.open { max-height: var(--kb-max-h); }
 
@@ -619,8 +634,31 @@
        is immediate — it overrides the transition above with a more specific
        selector. :active is kept as a harmless fallback (e.g. mouse testing). */
     .kb-key:active,
-    .kb-key.pressed { background: #2a3a52; }
+    .kb-key.pressed { background: #3a4d6b; }
     .kb-key.pressed { transition: none; }
+
+    /* Preview above the pressed key (js/key-popup.js). No transition: it must
+       appear on the first frame. */
+    #key-popup {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 55;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #3a4d6b;
+      border: 1px solid #5a7092;
+      border-radius: 8px;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.5);
+      color: #fff;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: calc(var(--kb-font-size) * 1.45);
+      pointer-events: none;
+      opacity: 0;
+      will-change: transform, opacity;
+    }
+    #key-popup.open { opacity: 1; }
 
     .kb-key-wide   { flex: 0 0 14vw; }
     .kb-key-return {
@@ -665,6 +703,8 @@
       background: rgba(0, 255, 159, 0.08);
     }
 
+.kb-key-shift.locked { background: var(--green); color: var(--bg); }
+
 .kb-footer {
       display: flex;
       justify-content: space-between;
@@ -702,6 +742,7 @@
       transition: transform 0.22s cubic-bezier(0.32, 0.72, 0, 1),
                   bottom 0.28s cubic-bezier(0.32, 0.72, 0, 1);
     }
+    #kb-toolbar { touch-action: none; }
     #kb-toolbar.open { transform: translateY(0); }
 
     .tb-key {

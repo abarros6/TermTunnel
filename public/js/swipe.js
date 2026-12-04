@@ -1,7 +1,7 @@
 // Turns a vertical finger drag into whole lines, with momentum after release.
 // Pure logic (no DOM) so it can be tested. Positive lines = back into history
 // (finger moving down). At most one emit per animation frame.
-const FRICTION = 0.95;     // velocity kept per 16 ms of coasting
+const FRICTION = 0.968;    // velocity kept per 16 ms of coasting (iOS: 0.998 per ms)
 const MIN_VELOCITY = 0.02; // px per ms
 const MAX_VELOCITY = 4;
 

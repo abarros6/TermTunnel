@@ -12,6 +12,7 @@ test('valid messages pass through', () => {
 test('scroll messages are validated', () => {
   assert.deepEqual(parse({ type: 'scroll', lines: -4 }), { type: 'scroll', lines: -4 });
   assert.deepEqual(parse({ type: 'scroll-end', extra: 1 }), { type: 'scroll-end' });
+  assert.deepEqual(parse({ type: 'history', lines: 9 }), { type: 'history' });
   for (const lines of [0, 1.5, '3', 1e9, null]) assert.equal(parse({ type: 'scroll', lines }), null, String(lines));
 });
 

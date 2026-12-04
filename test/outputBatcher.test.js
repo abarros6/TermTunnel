@@ -24,3 +24,17 @@ test('sends at once when idle, combines bursts, and goes idle again', () => {
   assert.deepEqual(sent, ['a', 'bc', 'd']);
   mock.timers.reset();
 });
+
+test('a large first read waits briefly for the rest of its redraw', () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  const sent = [];
+  const b = createOutputBatcher((s) => sent.push(s), 16, 2);
+  const half = 'x'.repeat(1000);
+
+  b.push(half);
+  assert.deepEqual(sent, []);
+  b.push('rest');
+  mock.timers.tick(2);
+  assert.deepEqual(sent, [half + 'rest']);
+  mock.timers.reset();
+});

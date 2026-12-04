@@ -44,9 +44,65 @@ Connect times vary by 20+ ms between runs: compare medians of at least 12.
 | 22 | 5 | `termtunnel` command: not installed by setup, and `url` printed `http://<ip>:` without a `PORT` line | Reproduced; fixed, with `link` subcommand and QR in `url`. `setup.sh` step not run | done |
 | 17 | 4 | Update check says "0 commits behind" instead of up to date when local is ahead | Seen: `upToDate:false, behind:0`; `update.sh` had the same. Fixed both | done |
 
+## Keyboard feel
+Top goal: as smooth as Apple's keyboard on an iPhone 15 Pro Max. First readings (median/worst): network 26/190, echo 27/181, tap 28/94 ms.
+
+| Stage, finger down to highlight seen | Settings line | Known |
+|---|---|---|
+| Screen senses the finger, iOS stamps the event | none | guess; a web page cannot see it |
+| iOS to WebKit to page main thread, to `pointerdown` | `tap` | 28 ms on the phone; cause unknown |
+| Same, to `touchstart` | `touch` | not yet read |
+| Handler: hit test, class change, send | `work` | not yet read on the phone |
+| Style and paint, to just after the frame | `paint` | not yet read |
+| Compositor and display scan-out | none | guess: 1-2 frames (8-17 ms each) |
+
+Candidates for `tap`, none confirmed:
+- iOS delivery itself: `tap` and `touch` both high with low `work`.
+- iOS delaying `pointerdown` specifically: `tap` well above `touch`.
+- Wrong measurement: a third-party report says WebKit can stamp an event with another finger's time ([element-arena #702](https://github.com/litojace/element-arena/pull/702); unverified). `2-thumb` well above `tap` would support it.
+- Main thread busy (terminal drawing): `tap` low when typing at an idle prompt, high while output scrolls. Safari has no Long Tasks API.
+- `touch-action`: keys use `manipulation`; the gaps between keys do not (unmeasured).
+- Not latency but perception: the pressed colour is faint (`#1c2635` to `#2a3a52`) and under the finger.
+
+Feel items:
+- Key pop-up preview and a brighter pressed colour: done (desktop checked; phone untested).
+- Rollover: lifting an earlier finger no longer cancels a held ⌫; no pinch/pan/double-tap gestures on the keyboard, gaps included. Gesture cancellation is a guess about iOS; phone test needed.
+- Gap taps now go to the key with the closest edge (was closest centre: 14% of gap points at 393 px wide picked a farther key, e.g. 6 px from space typed `x`).
+- Held toolbar arrows repeat (they sent once before).
+- Double-tap shift locks capitals; space on a number or symbol page returns to letters, as on iOS.
+- Not copied from iOS: auto-capitals, double-space period (both wrong for a shell). Slide from 123 to a key: open.
+- Native Keyboard mode: toolbar Ctrl, ⇧ and Esc took focus from the terminal, closing the keyboard (reproduced on desktop; fixed, phone untested). Toolbar position and open/close animation: need a phone.
+
+## Scroll feel
+Reported: a little laggy. Server measured on loopback (60 messages, 12 runs): screen stops about 20 ms after the last message, no backlog even at one message per 8 ms. Not measured: network, phone redraw, a busy Mac.
+- Momentum now decays at iOS's rate (was about 60% shorter). Feel untested on a phone.
+- New `scroll` line in the Latency readout: message sent to screen drawn.
+- Shell history is now scrolled on the phone (snapshot of 2000 lines over the terminal): by the pixel, no round trips after the first. Desktop checked only. Limits: output arriving meanwhile shows after returning; wide characters may not line up exactly; the first swipe waits one round trip.
+- Open (full-screen apps only): content moves in whole lines (about 17 px), not pixels; the DOM renderer redraws every row (item 5, WebGL, needs a download).
+
+## Claude Code
+Uses `"tui": "fullscreen"` here: alternate screen with SGR mouse, so swipes become wheel events (the local history view does not apply). Measured with 2.1.336 on loopback:
+- One wheel tick moves one line.
+- Wheel events now go straight into the pty. During a 30-step swipe the screen kept moving about 105 ms after the last step instead of 250-350 ms, longest stall 54 ms instead of 100-115 (2 x 12 runs each; one earlier run of the old path measured only 97 ms).
+- First movement is about 60 ms either way: Claude Code's own redraw (shell: about 25 ms).
+- Redraws over 1 KB were sent to the phone in two halves 16 ms apart, because the pty delivers about 1 KB per read. A large first read now waits 2 ms for the rest: 42 of 45 scroll redraws arrived whole (0 of 45 before). Small output such as a keystroke echo is not delayed.
+- Toolbar ⇧ then Return adds a new line without sending (checked against Claude Code: Esc Return).
+- Open: Esc twice, Shift+Tab and the new-line key unchecked on a phone; copying text.
+
 ## Needs me
+- Claude Code: scroll a long reply and watch for half-drawn frames; type a line, tap ⇧ then Return, type another, and check nothing was sent.
+- Scroll: where does it lag (shell history, or inside vim, Claude Code and the like)? Late to start, choppy, or keeps moving after you stop? Send the `scroll` and `network` lines after a few swipes.
+Keyboard feel (PR #13), on the iPhone after merging and restarting:
+1. Close and reopen the app. Type about 50 letters with one thumb at an idle prompt, close the keyboard, open Settings, send all seven Latency lines.
+2. Reopen the app (clears the samples). Type fast with two thumbs, send the lines again.
+3. Reopen. Run `while true; do date; sleep 0.05; done`, type 50 letters, send the lines.
+4. Is the pop-up well placed and not hidden by your thumb? Does it still feel late?
+5. Two-thumb fast typing: any missed, doubled or wrong letters? Hold ⌫ and arrows; double-tap ⇧; 123 then space.
+6. Native Keyboard on: do Esc, Ctrl, ⇧ keep the keyboard open? Does the toolbar jump or lag on open and close? Does typing feel as good as Apple's?
+Decision pending those answers: whether Native Keyboard should become the default.
+
 - Loop stopped after 13 iterations. Open items 16, 18 and 20 are best taken up after the phone testing below.
-- Item 9: check long-press Esc with the native keyboard.
+- Item 9: confirm Esc, Ctrl and ⇧ keep the native keyboard open.
 - Item 15, what is left: secure-by-default binding and a shorter README.
 - Compression: no history is kept between messages, but sizes of compressed traffic can still hint at content within one message. Acceptable behind Tailscale in my judgment; say if not.
 - Phone, landscape: are 30 px keys comfortable to hit?
