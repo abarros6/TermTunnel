@@ -15,7 +15,9 @@ test('scroll messages are validated', () => {
   for (const lines of [0, 1.5, '3', 1e9, null]) assert.equal(parse({ type: 'scroll', lines }), null, String(lines));
 });
 
-test('ping is accepted', () => {
+test('ack and ping are accepted', () => {
+  assert.deepEqual(parse({ type: 'ack', chars: 20000 }), { type: 'ack', chars: 20000 });
+  assert.equal(parse({ type: 'ack', chars: -1 }), null);
   assert.deepEqual(parse({ type: 'ping' }), { type: 'ping' });
 });
 

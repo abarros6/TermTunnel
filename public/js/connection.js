@@ -85,7 +85,7 @@ export function connect(session = 'termtunnel') {
   if (prevWs) { prevWs.onclose = prevWs.onmessage = prevWs.onerror = null; prevWs.close(); setWs(null); }
 
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const url = `${proto}//${ORIGIN_HOST}:${ORIGIN_PORT}/ws?session=${encodeURIComponent(session)}`;
+  const url = `${proto}//${ORIGIN_HOST}:${ORIGIN_PORT}/ws?session=${encodeURIComponent(session)}&flow=1`;
 
   setStatus('connecting');
   setError('');
@@ -104,6 +104,16 @@ export function connect(session = 'termtunnel') {
     reconnectAttempts = 0;
   };
 
+  // Tell the server what has been drawn, so it never runs far ahead of us.
+  let drawn = 0;
+  const onDrawn = (n) => {
+    drawn += n;
+    if (drawn >= 8192 && getWs() === ws) {
+      sendMsg({ type: 'ack', chars: drawn });
+      drawn = 0;
+    }
+  };
+
   ws.onmessage = (ev) => {
     heartbeat.received();
     let msg;
@@ -112,7 +122,7 @@ export function connect(session = 'termtunnel') {
     if (msg.type === 'data') {
       const decoded = decodeURIComponent(escape(atob(msg.data)));
       noteReceive();
-      term.write(decoded);
+      term.write(decoded, () => onDrawn(decoded.length));
     } else if (msg.type === 'status') {
       if (msg.data === 'connected') {
         wasConnected = true;

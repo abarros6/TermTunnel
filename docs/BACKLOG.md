@@ -30,7 +30,7 @@ Connect times vary by 20+ ms between runs: compare medians of at least 12.
 | 8 | 3 | Layout: safe areas, rotation, small and large phones | not audited on device | open |
 | 9 | 3 | Long-press `Esc` uses touch events, may dismiss native keyboard | *(read)* noted in CLAUDE.md | open |
 | 10 | 4 | Heartbeat to detect dead sockets | Reproduced with a freezing proxy: still "connected" 30 s after death. Now reconnects within 15 s; server drops silent clients within 60 s (that part untested) | done |
-| 11 | 4 | Flow control for output floods | *(read)* | open |
+| 11 | 4 | Flow control for output floods | Ctrl-C during `yes` on a throttled link: 200 KB/s 20.9 s -> 0.34 s; 50 KB/s >60 s -> 0.74 s; 2 MB/s unchanged 0.16 s. Throttle is a simple proxy, not a real mobile link | done |
 | 12 | 4 | Clean up `tt_ph_*` sessions; "kill session" likely leaves windows alive | Reproduced: after DELETE, `tt_ph_<name>` and its window remain. Delete now removes both | done |
 | 13 | 4 | `can't find window: tt_ph_*` printed on disconnect | No longer appears since tmux calls became async (stderr captured) | done |
 | 14 | 4 | `-t name` matches by prefix; use `=name` | Reproduced: killing `tt-loop-pro` killed `tt-loop-project`. All targets now exact | done |
@@ -42,6 +42,7 @@ Connect times vary by 20+ ms between runs: compare medians of at least 12.
 | 17 | 4 | Update check says "0 commits behind" instead of up to date when local is ahead | Seen: `upToDate:false, behind:0` | open |
 
 ## Needs me
+- Phone on cellular: run `yes`, press Ctrl then C; it should stop within about a second. Reopen the app after restarting the server so it loads the new page.
 - Phone: background the app, switch between Wi-Fi and cellular, come back; it should recover within a few seconds without false reconnects on a slow link.
 - Should × ask for confirmation before killing a session (item 19)?
 - You may have leftover `tt_ph_*` sessions from earlier kills; check `tmux ls` (the loop will not touch them).
