@@ -24,7 +24,8 @@ Connect times vary by 20+ ms between runs: compare medians of at least 12.
 | 2 | 1 | Send the first output chunk immediately, batch only bursts | Echo p50 17.3 -> 0.3-0.9 ms (p95 17.4 -> 0.4-1.4); `seq` 177-218 ms vs 178-237 ms before, 11-14 messages both | done |
 | 3 | 1 | Stop typing `exec tmux` into the shell | Now `shell -i -c`. CORRECTED: no speed gain. Medians over 2x12 runs: new session 60 -> 65 ms, existing 57 -> 66-71 ms (an earlier 24-43 ms reading was noise). Also fixed non-ASCII showing as `_` under a launchd-like env. PATH identical | done |
 | 4 | 1 | Async `tmux`, `git`, `tailscale` calls so they do not stall terminals | Worst stall: update check 370 -> 1.9 ms, version 32 -> 1.8 ms. `tailscale` path not exercised | done |
-| 5 | 1 | Binary WebSocket frames instead of base64 JSON; WebGL renderer | *(read)* | open |
+| 5 | 1 | WebGL renderer (needs download) | *(read)* | needs-me |
+| 23 | 1 | Compress output on the wire | permessage-deflate over 512 B: `ls -la /usr/bin` 83 -> 10 KB, README x5 131 -> 57, redraws 133 -> 76. Echo unchanged. Binary frames no longer worth it | done |
 | 6 | 1 | Bundle xterm and fonts locally | CDN asset is the slowest load | needs-me |
 | 7 | 2 | Swipe-to-scroll with momentum, replacing the scroll pill | At most one message per frame (was one per line). Checked in desktop Chrome with synthetic touches: history, flick, ↓, typing, `less` | done |
 | 8 | 3 | Layout: rotation, small and large phones | Iframe tests at 320x568 to 932 tall and landscape: nothing clipped on open. Rotating with the keyboard open kept a stale height (top key row hidden, or 40 px wasted); fixed. Safe areas need a device | done |
@@ -44,6 +45,7 @@ Connect times vary by 20+ ms between runs: compare medians of at least 12.
 | 17 | 4 | Update check says "0 commits behind" instead of up to date when local is ahead | Seen: `upToDate:false, behind:0` | open |
 
 ## Needs me
+- Compression: no history is kept between messages, but sizes of compressed traffic can still hint at content within one message. Acceptable behind Tailscale in my judgment; say if not.
 - Phone, landscape: are 30 px keys comfortable to hit?
 - Run `bash setup.sh` on a clean machine or user account: first-run install, including the new command step, is untested.
 - Phone: open the keyboard, rotate both ways; check keys, toolbar and the notch/home-indicator areas.

@@ -41,7 +41,16 @@ function startListener(host) {
     if (guard) return guard.verifyClient(info, cb);
     cb(true);
   };
-  const wss = new WebSocketServer({ server, path: '/ws', verifyClient, maxPayload: 1 << 20 });
+  // Compress bulk output (it matters on cellular); small messages such as
+  // keystroke echo stay uncompressed. No history is kept between messages, so
+  // one message's size says nothing about another's content.
+  const perMessageDeflate = {
+    threshold: 512,
+    serverNoContextTakeover: true,
+    clientNoContextTakeover: true,
+    zlibDeflateOptions: { level: 3 },
+  };
+  const wss = new WebSocketServer({ server, path: '/ws', verifyClient, maxPayload: 1 << 20, perMessageDeflate });
   wss.on('connection', wsHandler);
   // ws re-emits the HTTP server's errors on the wss; without a listener that would throw. The server's own
   // 'error' handler below deals with them.

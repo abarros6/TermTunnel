@@ -39,7 +39,7 @@ iPhone/Android (Safari/Chrome PWA + xterm.js) → WebSocket → Node.js server �
 
 Connection: `ws(s)://host:port/ws?session=<session-name>&flow=1` (`flow=1`: the client sends `{type: 'ack', chars}` as it draws, and the server pauses the pty when too far ahead — `lib/flow.js`)
 
-All messages are JSON:
+All messages are JSON (messages over 512 bytes are compressed with permessage-deflate):
 
 Client → Server:
 - `{type: 'data', data: base64}` — terminal input
