@@ -68,7 +68,8 @@ Feel items:
 - Key pop-up preview and a brighter pressed colour: done (desktop checked; phone untested).
 - Rollover: lifting an earlier finger no longer cancels a held ⌫; no pinch/pan/double-tap gestures on the keyboard, gaps included. Gesture cancellation is a guess about iOS; phone test needed.
 - Gap taps now go to the key with the closest edge (was closest centre: 14% of gap points at 393 px wide picked a farther key, e.g. 6 px from space typed `x`).
-- Arrow repeat, shift and symbol-page behaviour, Native Keyboard mode: open.
+- Held toolbar arrows repeat (they sent once before).
+- Shift and symbol-page behaviour, Native Keyboard mode: open.
 
 ## Needs me
 - Loop stopped after 13 iterations. Open items 16, 18 and 20 are best taken up after the phone testing below.

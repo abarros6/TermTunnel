@@ -381,7 +381,9 @@ kbToolbar.addEventListener('pointerdown', (e) => {
   e.stopPropagation();
   pressKey(key, e);
   resetScroll();
-  sendData(resolveToolbarPayload(key));
+  const payload = resolveToolbarPayload(key); // sticky modifiers are used up here
+  sendData(payload);
+  if (key.hasAttribute('data-repeat')) kbRepeat.start(e.pointerId, () => sendData(payload));
 }, { passive: false });
 
 document.getElementById('tb-hide-kb').addEventListener('pointerdown', (e) => {
