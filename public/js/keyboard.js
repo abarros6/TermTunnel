@@ -8,6 +8,7 @@ import { markStart, checkpoint } from './perf.js';
 import { latency } from './latency.js';
 import { showKeyPopup, hideKeyPopup } from './key-popup.js';
 import { createKeyRepeat } from './key-repeat.js';
+import { nearestByEdge } from './key-hit.js';
 import { loadSettings } from './settings-store.js';
 
 const kbKeyboard   = document.getElementById('kb-keyboard');
@@ -264,7 +265,7 @@ function findNearestKey(x, y) {
     const all = Array.from(activePage.querySelectorAll('.kb-key')).map(el => {
       const r = el.getBoundingClientRect();
       const isData = el.hasAttribute('data-char') || el.hasAttribute('data-send');
-      return { el, r, isData, cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
+      return { el, r, isData };
     });
     kbKeyCache = { pageId: activePage.id, all };
   }
@@ -276,14 +277,8 @@ function findNearestKey(x, y) {
       return k.isData ? k.el : null;
     }
   }
-  // Fallback: nearest center for taps in the gaps between keys (data keys only)
-  let nearest = null, minDist = Infinity;
-  for (const k of kbKeyCache.all) {
-    if (!k.isData) continue;
-    const d = (x - k.cx) ** 2 + (y - k.cy) ** 2;
-    if (d < minDist) { minDist = d; nearest = k.el; }
-  }
-  return nearest;
+  // Fallback for taps in the gaps between keys (data keys only)
+  return nearestByEdge(kbKeyCache.all.filter((k) => k.isData), x, y)?.el ?? null;
 }
 
 // Shared dispatch logic
