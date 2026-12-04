@@ -38,3 +38,10 @@ test('full-screen apps get arrows, or wheel events when they use the mouse', asy
   await createScroller('s', wheel.run).scroll(2);
   assert.deepEqual(wheel.calls, ['send-keys -l \x1b[<64;1;1M\x1b[<64;1;1M']);
 });
+
+test('history is captured for the shell, not for full-screen apps', async () => {
+  const run = (alternate) => async () => `${alternate} 40`;
+  const capture = async (args) => args.join(' ');
+  assert.deepEqual(await createScroller('s', run(0), capture).history(), { text: 'capture-pane -p -e -t =s: -S -2000', rows: 40 });
+  assert.equal(await createScroller('s', run(1), capture).history(), null);
+});

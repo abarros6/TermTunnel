@@ -22,7 +22,7 @@ iPhone/Android (Safari/Chrome PWA + xterm.js) → WebSocket → Node.js server �
   - `ws-io.js` — owns the live WebSocket reference; raw `sendData`/`sendMsg`.
   - `terminal.js` — xterm.js instance, fit/resize handling.
   - `connection.js` — connect/reconnect/backoff, status dot, reconnect toast, connect overlay.
-  - `scroll.js` — swipe-to-scroll gestures (`swipe.js` holds the testable momentum logic) and the back-to-bottom button; `lib/scroll.js` does the scrolling in tmux.
+  - `scroll.js` — swipe-to-scroll gestures (`swipe.js` holds the testable momentum logic) and the back-to-bottom button. In the shell it fetches a history snapshot that `history-view.js` (+ `ansi.js`) shows as natively scrolled page content; in full-screen apps `lib/scroll.js` scrolls through tmux.
   - `keyboard.js` — the custom on-screen keyboard, its toolbar, and the toolbar's long-press popups.
   - `session-picker.js` — connect-overlay session list (fetch/select/kill/create) and the initial connect.
   - `settings-panel.js` — settings UI, version/update check, reconnect/switch-session actions.
@@ -48,6 +48,7 @@ Client → Server:
 - `{type: 'resize', cols, rows}` — terminal resize
 - `{type: 'scroll', lines}` — swipe scroll (positive = back into history)
 - `{type: 'scroll-end'}` — return to the live prompt
+- `{type: 'history'}` — ask for scrollback; answered by `{type: 'history', rows, data}` (`data: null` in full-screen apps)
 - `{type: 'ping'}` — heartbeat; the server answers `{type: 'pong'}` (`public/js/heartbeat.js` reconnects when unanswered)
 
 Server → Client:

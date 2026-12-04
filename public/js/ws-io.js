@@ -23,7 +23,7 @@ export function sendMsg(obj) {
       latency.keySent();
     }
     if (obj.type === 'ping') latency.pingSent();
-    if (obj.type === 'scroll') latency.scrollSent();
+    if (obj.type === 'scroll' || obj.type === 'history') latency.scrollSent();
   }
 }
 

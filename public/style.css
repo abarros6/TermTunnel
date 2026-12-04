@@ -190,6 +190,18 @@
     }
 
     .xterm { height: 100%; }
+    /* Local scrollback (js/history-view.js), laid over the terminal. */
+    #history-view {
+      position: absolute;
+      z-index: 5;
+      overflow: hidden auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      white-space: pre;
+      user-select: none;
+      -webkit-user-select: none;
+    }
     #terminal { touch-action: none; } /* swipes are handled by js/scroll.js */
     .xterm-viewport { background: var(--bg) !important; }
 

@@ -77,7 +77,8 @@ Feel items:
 Reported: a little laggy. Server measured on loopback (60 messages, 12 runs): screen stops about 20 ms after the last message, no backlog even at one message per 8 ms. Not measured: network, phone redraw, a busy Mac.
 - Momentum now decays at iOS's rate (was about 60% shorter). Feel untested on a phone.
 - New `scroll` line in the Latency readout: message sent to screen drawn.
-- Open: content moves in whole lines (about 17 px), not pixels; the DOM renderer redraws every row (item 5, WebGL, needs a download).
+- Shell history is now scrolled on the phone (snapshot of 2000 lines over the terminal): by the pixel, no round trips after the first. Desktop checked only. Limits: output arriving meanwhile shows after returning; wide characters may not line up exactly; the first swipe waits one round trip.
+- Open (full-screen apps only): content moves in whole lines (about 17 px), not pixels; the DOM renderer redraws every row (item 5, WebGL, needs a download).
 
 ## Needs me
 - Scroll: where does it lag (shell history, or inside vim, Claude Code and the like)? Late to start, choppy, or keeps moving after you stop? Send the `scroll` and `network` lines after a few swipes.
