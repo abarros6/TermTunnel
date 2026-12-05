@@ -10,6 +10,7 @@
       --dim: #4a5568;
       --toolbar-h: clamp(38px, 5.2dvh, 52px);
       --kb-actual-h: 0px;
+      --top-edge-h: 12px;
       --kb-font-size: clamp(16px, 5.6vw, 26px);
       --key-h: clamp(38px, 5.7dvh, 58px);
       --kb-max-h: clamp(240px, 44dvh, 400px);
@@ -32,15 +33,28 @@
       flex-direction: column;
       height: 100dvh;
       position: relative;
-      padding-top: env(safe-area-inset-top);
+      padding-top: calc(env(safe-area-inset-top) + var(--top-edge-h));
       padding-left: env(safe-area-inset-left);
       padding-right: env(safe-area-inset-right);
+    }
+
+    /* iOS 26+ blurs the top of a Home Screen app unless a solid, full-width
+       fixed element sits there (and the status bar is not black-translucent). */
+    #top-edge {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: calc(env(safe-area-inset-top) + var(--top-edge-h));
+      background-color: var(--bg);
+      pointer-events: none;
+      z-index: 9;
     }
 
     /* ── Status pill (floating overlay) ── */
     #status-bar {
       position: absolute;
-      top: calc(10px + env(safe-area-inset-top));
+      top: calc(var(--top-edge-h) + 4px + env(safe-area-inset-top));
       right: 12px;
       display: flex;
       align-items: center;
