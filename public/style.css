@@ -216,6 +216,72 @@
       user-select: none;
       -webkit-user-select: none;
     }
+    /* Long-press menu and the copy/paste sheets (js/clipboard.js). */
+    #clip-menu {
+      position: fixed;
+      z-index: 70;
+      display: none;
+      gap: 1px;
+      background: var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+    }
+    #clip-menu.open { display: flex; }
+    #clip-menu button, .clip-bar button {
+      background: #1e2a3d;
+      border: 0;
+      color: #e8e6e3;
+      font: 600 15px 'JetBrains Mono', monospace;
+      padding: 12px 18px;
+      touch-action: manipulation;
+    }
+    #clip-menu button:active, .clip-bar button:active { background: #2c3e5a; }
+    .clip-sheet {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      display: none;
+      flex-direction: column;
+      background: var(--bg);
+      padding-top: env(safe-area-inset-top);
+    }
+    .clip-sheet.open { display: flex; }
+    .clip-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .clip-bar button { border-radius: 8px; padding: 10px 14px; }
+    .clip-bar span { flex: 1; text-align: center; font-size: 12px; color: var(--dim); }
+    #copy-text {
+      flex: 1;
+      margin: 0;
+      padding: 10px;
+      overflow: auto;
+      color: var(--text);
+      font: 12px/1.35 'JetBrains Mono', monospace;
+      white-space: pre;
+      user-select: text;
+      -webkit-user-select: text;
+      -webkit-touch-callout: default;
+    }
+    #paste-box {
+      flex: 1;
+      margin: 0;
+      padding: 12px;
+      border: 0;
+      outline: none;
+      resize: none;
+      background: var(--bg);
+      color: var(--text);
+      font: 16px 'JetBrains Mono', monospace; /* 16px stops iOS zooming in */
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
     /* Name of the session being swiped to (js/session-switch.js). */
     #session-label {
       position: absolute;

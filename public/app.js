@@ -10,3 +10,4 @@ import './js/scroll.js';
 import './js/keyboard.js';
 import './js/session-picker.js';
 import './js/settings-panel.js';
+import './js/clipboard.js';

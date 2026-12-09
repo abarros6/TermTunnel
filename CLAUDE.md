@@ -28,6 +28,7 @@ iPhone/Android (Safari/Chrome PWA + xterm.js) → WebSocket → Node.js server �
   - `settings-panel.js` — settings UI, version/update check, reconnect/switch-session actions.
   - `settings-store.js` — localStorage persistence for settings and last-used connection.
   - `session-switch.js` — sideways swipe on the terminal to move between tmux sessions (alphabetical, wraps); `swipe-sessions.js` holds the testable decisions. `scroll.js` decides whether a touch is a scroll or a switch.
+  - `clipboard.js` — long-press menu on the terminal with Copy (history or screen as selectable text, `clip-text.js`) and Paste (a box sent with `term.paste()`). The page is plain http, so the browser clipboard API is unavailable.
   - `latency.js` — network, echo and per-stage key timings shown in Settings.
   - `key-popup.js`, `key-repeat.js`, `key-hit.js`, `shift.js` — pop-up preview, per-finger hold-to-repeat, gap hit testing, one-shot/locked Shift (testable logic used by `keyboard.js`).
   - `perf.js` — dev-only input-latency instrumentation, off by default. Enable with `?perf=1` (persists to `localStorage.termtunnel_perf`) to log pointerdown→pressed-class, pointerdown→dispatch-done, and send→terminal-output timings to the console. Every call is a single boolean check when disabled, so it's safe to leave inline in the keyboard hot path.

@@ -90,6 +90,7 @@ Uses `"tui": "fullscreen"` here: alternate screen with SGR mouse, so swipes beco
 - Open: Esc twice, Shift+Tab and the new-line key unchecked on a phone; copying text.
 
 ## Needs me
+- Copy and paste: touch and hold the terminal for about half a second; a Copy / Paste menu appears. Copy shows the history as text: select some and copy, and try Copy all. Paste: touch and hold in the box, choose Paste, then Send. Check both in the shell and in Claude Code.
 - Top blur: delete the Home Screen icon, add it again, and check the first terminal line is sharp.
 - Swipe between sessions: swipe left and right on the terminal. Check it feels smooth, how long the new session takes to appear over Tailscale, and that slanted scrolls never switch.
 - Claude Code: scroll a long reply and watch for half-drawn frames; type a line, tap ⇧ then Return, type another, and check nothing was sent.
