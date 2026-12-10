@@ -1,6 +1,8 @@
 # TermTunnel — PWA Limitations
 
-A reference for what is and isn't possible when building on top of iOS Safari / Android Chrome PWA + xterm.js. Current as of iOS 18 / Safari 18 / Android Chrome 124 (March 2026).
+A reference for what is and isn't possible when building on top of iOS Safari / Android Chrome web apps + xterm.js. General platform notes were written in March 2026 (iOS 18, Android Chrome 124) and not all re-checked; notes on TermTunnel's own behaviour were updated in December 2026.
+
+TermTunnel is served over plain HTTP, which is not a "secure context". Web push, service workers, the async clipboard API and screen wake lock are therefore unavailable to it as deployed.
 
 Primary development target is iOS Safari. Android is a secondary target — the architecture is cross-platform but some behaviors differ.
 
@@ -14,7 +16,7 @@ Primary development target is iOS Safari. Android is a secondary target — the 
 - Physical Bluetooth keyboards still work fine through the browser regardless.
 
 ### Custom Keyboard Input
-- Send input to the terminal via `term.input(string)` directly from button taps.
+- Button taps send their bytes straight over the WebSocket.
 - No DOM keyboard events needed.
 - Special keys are just strings:
   - `Ctrl+C` → `\x03`
@@ -67,9 +69,9 @@ Primary development target is iOS Safari. Android is a secondary target — the 
 
 ## Clipboard
 
-- **Reading clipboard** (paste) requires `navigator.clipboard.readText()` — triggers a system permission prompt on first use.
-- **Writing clipboard** (copy) via `navigator.clipboard.writeText()` works without a prompt as long as it's triggered by a user gesture.
-- xterm selection → clipboard works via the Copy button approach already in the app.
+- `navigator.clipboard` needs HTTPS, so TermTunnel cannot read or write the clipboard directly.
+- It uses the system menus instead: a long press opens the history as ordinary selectable text (Copy), or a text box to paste into (Paste).
+- "Copy all" falls back to `document.execCommand('copy')`, and if that fails leaves the text selected.
 
 ---
 
@@ -94,7 +96,9 @@ Primary development target is iOS Safari. Android is a secondary target — the 
 
 ## PWA Installation
 
-- **iOS only supports "Add to Home Screen" from Safari** — Chrome, Firefox, and other iOS browsers cannot install PWAs (Apple forces WebKit on all iOS browsers).
+- Safari's **Share → Add to Home Screen** is the tested route on iOS.
+- iOS captures some settings, including the status bar style, when the icon is added; re-add it after they change.
+- On iOS 26, a `black-translucent` status bar blurred the top of the app. The `default` style with a solid strip at the top edge avoids it.
 - Installed PWAs run in standalone mode (no browser chrome) when `"display": "standalone"` is set in the manifest.
 - No active service worker — assets are fetched directly from the server on each load. No stale cache issues during development.
 - No native "Install App" prompt on iOS like Android/Chrome — the flow is always Share → Add to Home Screen.
@@ -122,8 +126,7 @@ Primary development target is iOS Safari. Android is a secondary target — the 
 
 ## Text Selection
 
-- xterm.js selection on touch is finicky — iOS native text selection gestures conflict with terminal scroll.
-- Selecting text to copy is awkward without custom handling. The Copy button approach (copy current xterm selection) is the practical workaround.
+- xterm.js selection by touch is unreliable and collides with scrolling, so TermTunnel does not use it. Copying goes through a plain-text view (see Clipboard).
 
 ---
 

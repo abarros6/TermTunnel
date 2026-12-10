@@ -1,7 +1,7 @@
 {
   "name": "termtunnel",
   "version": "1.0.0",
-  "description": "Mobile SSH terminal PWA over WebSocket",
+  "description": "Your Mac's terminal on your phone: a web app over WebSocket and Tailscale",
   "type": "module",
   "main": "server.js",
   "scripts": {

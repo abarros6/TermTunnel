@@ -1,475 +1,122 @@
 # TermTunnel
 
-Mobile terminal PWA. Access any Mac's shell from your iPhone over WebSocket + Tailscale.
+Your Mac's terminal on your phone. A Home Screen web app with its own terminal keyboard, sessions that survive app switching and network changes, and no cloud service in between: your phone talks to your Mac over your private [Tailscale](https://tailscale.com) network.
 
 ```
-iPhone (Safari PWA + xterm.js) → WebSocket → Node.js → node-pty → tmux → shell
+iPhone (web app + xterm.js) ⇄ WebSocket over Tailscale ⇄ Node.js ⇄ node-pty ⇄ tmux ⇄ your shell
 ```
 
-Sessions run inside **tmux** — switching apps on your phone doesn't kill your session.
+No build step, no framework, four runtime dependencies (`express`, `ws`, `node-pty`, `dotenv`).
 
----
+## Features
 
-## Table of Contents
+- **Persistent sessions** — the shell runs in tmux on the Mac. Lock the phone, switch apps or move from Wi-Fi to cellular, then carry on where you were.
+- **A keyboard made for the shell** — three pages, sticky Ctrl and Shift, Esc, Tab and repeating arrows, key pop-ups. Or switch to the phone's own keyboard and keep the toolbar.
+- **Touch scrolling** — shell history scrolls natively on the phone, by the pixel. Full-screen programs such as vim, less and Claude Code receive scroll events.
+- **Swipe between sessions** — swipe sideways on the terminal.
+- **Copy and paste** — touch and hold the terminal.
+- **Reconnects by itself** — a heartbeat spots dead sockets that never report closing.
+- **Access control** — optionally bind to Tailscale only and allow only your own Tailscale login.
 
-1. [How It Works](#how-it-works)
-2. [Before You Start](#before-you-start)
-3. [Step 1 — Install Tailscale](#step-1--install-tailscale)
-4. [Step 2 — Clone and Run Setup](#step-2--clone-and-run-setup)
-5. [Step 3 — Connect from Your Phone](#step-3--connect-from-your-phone)
-6. [Using the App](#using-the-app)
-7. [Session Persistence](#session-persistence)
-8. [Managing Multiple Macs](#managing-multiple-macs)
-9. [Settings](#settings)
-10. [Shell Prompt](#shell-prompt)
-11. [.env Reference](#env-reference)
-12. [Keep It Running](#keep-it-running)
-13. [Updating](#updating)
-14. [Development](#development)
-15. [Porting to Other Operating Systems](#porting-to-other-operating-systems)
-16. [Security](#security)
-17. [Common Commands](#common-commands)
-18. [Troubleshooting](#troubleshooting)
+## Engineering notes
 
----
+Problems that turned out to be more interesting than they looked. Timings were measured on the development Mac over loopback unless stated, so they leave out the network and the phone's own drawing.
 
-## How It Works
-
-- **server.js** — Node.js entry point; wires up Express, the WebSocket server, and the `lib/` modules below. Serves the PWA and bridges WebSocket connections to a local pty via `node-pty`. No SSH — talks to the shell directly.
-- **lib/** — `tmux.js` (session helpers + keybind detection), `routes.js` (REST API), `wsHandler.js` (per-connection pty/tmux bridge).
-- **public/index.html** — Single-file PWA shell with xterm.js terminal, custom 3-page keyboard, floating status pill, and settings panel. No build step.
-- **public/js/** — Frontend logic as native ES modules (no bundler): `terminal.js`, `connection.js`, `scroll.js`, `swipe.js`, `heartbeat.js`, `latency.js`, `keyboard.js`, `session-picker.js`, `settings-panel.js`, `ws-io.js`, `settings-store.js`. `public/app.js` just imports them.
-- **tmux** — Keeps your shell alive when the WebSocket drops. Reconnecting re-attaches to the same session.
-- **Tailscale** — Private encrypted network between your devices. Each Mac gets a stable `100.x.x.x` IP — no port forwarding, no public exposure.
-- **.env** — Optional per-machine config. Only needed if you want a non-default port. Never committed to git.
-
----
-
-## Before You Start
-
-You need a Mac running macOS 12 (Monterey) or later.
-
-| Requirement | Why | How to get it |
+| Problem | What was done | Result |
 |---|---|---|
-| macOS account password | sudo for firewall step | — |
-| Internet connection | Downloads Homebrew, Node, tmux | — |
-| Tailscale account | Free — private networking | [tailscale.com](https://tailscale.com) |
-| iPhone with Safari | Runs the terminal PWA | — |
+| A fixed batching delay slowed every keystroke echo | Send the first output at once; batch only bursts | Median echo 17 ms → under 1 ms |
+| Full-screen apps showed half-drawn frames, because the pty delivers about 1 KB per read | A large first read waits 2 ms for the rest of its redraw | Redraws arriving whole: 0 of 45 → 42 of 45 |
+| On a slow link, Ctrl-C took seconds to stop a flood of output | The client acknowledges what it has drawn; the server pauses the pty | 20.9 s → 0.34 s (throttled to 200 KB/s) |
+| Sockets die silently when a phone changes network | Application-level ping and pong with reconnect | Dead link replaced within 15 s |
+| A web page you visit could try to open a socket to your shell | `Origin` and `Host` checks, including DNS rebinding | Cross-site requests refused |
+| A session name from the URL reached a shell command | No shell for tmux calls, and a strict name charset | Command injection closed |
 
-The setup script installs everything else (Homebrew, Node.js, tmux, qrencode).
+More detail is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
----
+## Quick start
 
-## Step 1 — Install Tailscale
+You need a Mac (macOS 12 or later), an iPhone and a free [Tailscale](https://tailscale.com) account. Linux is also handled by the setup script but has had much less use.
 
-Tailscale must be set up **before** running setup so it can print your connection URL at the end.
+1. **Install Tailscale** on the Mac and the iPhone and sign both into the same account.
+2. **On the Mac:**
 
-### On your Mac
+   ```bash
+   git clone https://github.com/abarros6/TermTunnel.git ~/termtunnel
+   cd ~/termtunnel
+   bash setup.sh
+   ```
 
-1. Open the **Mac App Store** and search for **Tailscale**, or go to [tailscale.com/download](https://tailscale.com/download)
-2. Install, open, and click the menu bar icon → **Log in**
-3. macOS asks permission to add a VPN configuration — click **Allow**
-4. The menu bar icon turns solid when connected
+   The script installs what is missing (Xcode command line tools, Homebrew, Node.js 18+, tmux, qrencode), adds a compact shell prompt for TermTunnel sessions, and starts a background service that comes back after a reboot or crash. It asks for your password for the firewall step. If it stops to install the Xcode tools, run it again afterwards.
+3. **On the iPhone**, scan the QR code it prints (or open `http://<tailscale ip>:3000` in Safari), pick or name a session and tap **CONNECT**.
+4. **Share → Add to Home Screen** for a full-screen app.
+5. **Lock down access** — by default the server listens on every network interface with no login. Follow [SECURITY.md](SECURITY.md); it takes two lines in `.env`.
 
-Verify:
+## Using it
 
-```bash
-/Applications/Tailscale.app/Contents/MacOS/Tailscale ip -4
-# prints something like: 100.x.x.x
-```
-
-### On your iPhone
-
-1. Install **Tailscale** from the App Store
-2. Sign in with the **exact same account** as your Mac
-3. Tap **Connect** — allow the VPN configuration
-4. Both devices should show green dots in each other's Tailscale app
-
-> Both devices must be connected to Tailscale at the same time. You don't need to be on the same Wi-Fi — Tailscale works over cellular.
-
----
-
-## Step 2 — Clone and Run Setup
-
-```bash
-git clone https://github.com/abarros6/TermTunnel.git ~/termtunnel
-cd ~/termtunnel
-bash setup.sh
-```
-
-The script runs 10 steps automatically:
-
-| Step | What it does |
+| Do this | To |
 |---|---|
-| 1 | Checks for Xcode Command Line Tools (installs if missing — requires a click) |
-| 2 | Checks for Homebrew (installs if missing) |
-| 3 | Checks for Node.js 18+ (installs via Homebrew if missing) |
-| 4 | Installs tmux via Homebrew (if missing) |
-| 5 | Installs qrencode via Homebrew (if missing) |
-| 6 | Runs `npm install` |
-| 7 | Creates `.env` |
-| 8 | Allows Node.js through the macOS firewall |
-| 9 | Adds the compact TermTunnel prompt to `~/.zshrc` |
-| 10 | Installs and starts the launchd service (auto-start + crash restart) |
+| Tap the terminal | Open or close the keyboard |
+| Swipe up or down | Scroll; tap ↓ or type to return to the prompt |
+| Swipe left or right | Switch to the next or previous session (alphabetical, wraps) |
+| Touch and hold the terminal | Copy or paste |
+| Tap Ctrl, then a letter | Send a control character (Ctrl, then C) |
+| Tap toolbar ⇧, then Tab or an arrow | Send Shift+Tab or Shift+arrow |
+| Tap toolbar ⇧, then Return | Add a new line without sending (for example in Claude Code) |
+| Double-tap keyboard ⇧ | Lock capitals |
+| Hold Esc | Send SIGQUIT (`^\`) or Alt+. (last argument) |
+| Tap ⚙ (top right, keyboard closed) | Settings |
 
-**It will ask for your password** — needed for the firewall step only.
+**Copy and paste** use the phone's own selection and paste menus, because browsers do not offer the clipboard API to plain `http` pages. Copy shows the history as text to select from (just the visible screen inside full-screen programs). Paste opens a box: paste into it, then tap Send.
 
-At the end you'll see the connection URL and a QR code you can scan with your iPhone camera.
+**Settings:** font size, keyboard font size, scrollback lines, cursor style, Native Keyboard, Auto-Reconnect, a live latency readout, and the server version with an update check. Settings are stored on the phone.
 
-### If the script stops at Xcode
+## Configuration
 
-On a fresh Mac, a dialog box appears asking to install Xcode Command Line Tools. Click **Install**, wait for it to finish (~5 minutes), then run `bash setup.sh` again.
+All optional, in `.env` at the repository root (gitignored). Restart the service after changing it.
 
----
-
-## Step 3 — Connect from Your Phone
-
-1. Make sure Tailscale is connected on your iPhone (green dot in the Tailscale app)
-2. Scan the QR code from setup output, or open **Safari** and go to the URL printed — e.g. `http://100.x.x.x:3000`
-3. The connect screen shows any existing tmux sessions — pick one or type a new name
-4. Tap **CONNECT**
-
-The app remembers your connection and auto-connects on next open.
-
-### Install as a home screen app (recommended)
-
-In Safari: **Share** → **Add to Home Screen** → name it (e.g. "MacBook Pro") → **Add**. Gives you a full-screen icon with no browser chrome.
-
----
-
-## The `termtunnel` Command
-
-Setup puts `termtunnel` on your PATH (to install it by hand: `bash bin/termtunnel link`).
-
-```bash
-termtunnel url       # connection URL and QR code
-termtunnel status    # is the service running?
-termtunnel logs      # follow the server log
-termtunnel restart   # restart the service
-```
-
----
-
-## Using the App
-
-### Status bar
-
-A floating pill in the top-right contains:
-
-- **Status dot** — green (connected), amber (reconnecting), red (disconnected)
-- **Scrolling** — swipe on the terminal to move through history (flick for momentum). Tap ↓ or just type to return to the live prompt.
-- **⚙** — opens the settings panel
-
-The pill hides automatically when the keyboard is open.
-
-### Keyboard
-
-Tap anywhere on the terminal to open or close the keyboard. Three pages, switched with the mode buttons in the bottom row:
-
-| Page | Contents |
-|---|---|
-| QWERTY | Letter keys + Shift, Ctrl, Delete, Return |
-| 123 | Numbers and common symbols |
-| Symbols | Less common symbols and punctuation |
-
-Special keys:
-- **Ctrl** — sticky modifier. Tap Ctrl, then a letter (e.g. Ctrl + C sends `^C`).
-- **Shift** — sticky. Tap to capitalise the next letter key.
-- **⌫** — hold to repeat delete.
-
-### Toolbar
-
-Shown above the keyboard (and optionally without it):
-
-- **Esc** — sends Escape. Long-press for SIGQUIT (`^\`) or Alt+. (insert last argument).
-- **Tab** — sends a Tab character (useful for shell autocomplete).
-- **← ↑ ↓ →** — arrow keys.
-
----
-
-## Session Persistence
-
-Your shell runs inside **tmux** on the Mac:
-
-- **Switch to another app** → come back → TermTunnel reconnects to your session. Your shell is where you left it.
-- **Drop the network** → reconnect → same thing.
-- **Close the app entirely** → reopen → same session.
-- **Mac restarts** → new session on reconnect (tmux doesn't survive reboots; the server auto-starts via launchd).
-
-Interact with the session from the Mac's own terminal:
-
-```bash
-tmux attach -t termtunnel        # attach from Mac Terminal
-tmux kill-session -t termtunnel  # force a fresh session on next connect
-tmux ls                          # list all sessions
-```
-
-### Hide the tmux status bar
-
-```bash
-echo 'set -g status off' >> ~/.tmux.conf
-```
-
-Reconnect from your phone for it to take effect.
-
----
-
-## Managing Multiple Macs
-
-Run `bash setup.sh` on each Mac. Each gets its own Tailscale IP.
-
-Add each Mac as its own home screen app with a descriptive name ("MacBook Pro", "Mac Mini") and connect by navigating to its Tailscale IP in Safari.
-
----
-
-## Settings
-
-Tap **⚙** in the status bar.
-
-| Setting | Default | Description |
+| Variable | Default | Purpose |
 |---|---|---|
-| Font Size | 14px | Terminal font size |
-| Keyboard Font Size | 22px | Key label size |
-| Scrollback | 2000 lines | Terminal history buffer |
-| Cursor Style | Block | Block, underline, or bar |
-| Auto-Reconnect | On | Retry on disconnect (exponential backoff, up to 5 attempts) |
+| `PORT` | `3000` | Port to listen on |
+| `TERMTUNNEL_HOST` | all interfaces | Comma-separated addresses to bind |
+| `TERMTUNNEL_ALLOWED_LOGINS` | no check | Tailscale logins allowed to connect |
+| `TERMTUNNEL_ALLOWED_HOSTS` | none | Extra host names to accept (custom domains) |
+| `TAILSCALE_BIN` | macOS app path | Tailscale CLI used for the login check |
+| `THEME_COLOR` | `#0a0e14` | App colour and icon, applied by `setup.sh` |
 
-The panel also shows the current server version and a **Check** button to see if a newer version is available — see [Updating](#updating).
-
-Action buttons:
-- **Reconnect** — force-reconnects the WebSocket
-- **Switch Session** — returns to the connect screen
-
-All settings persist in the browser.
-
----
-
-## Shell Prompt
-
-Inside a TermTunnel session the prompt is simplified to show only the current folder:
-
-```
-projects %
-~ %
-```
-
-This is set up by `setup.sh`. It works by passing `TERMTUNNEL=1` into the tmux environment; a block in `~/.zshrc` detects this and sets a compact prompt. Your regular Terminal app is unaffected.
-
-To customise, edit `~/.zshrc` and find the TermTunnel block:
-
-```zsh
-if [[ -n "$TERMTUNNEL" ]]; then
-  PROMPT='%F{green}%1~%f %# '
-fi
-```
-
-Options: `%1~` (folder name only), `%~` (full path from home), `%F{cyan}` / `%F{yellow}` (colour).
-
-After editing, kill the session so the next connect picks it up:
-
-```bash
-tmux kill-session -t termtunnel
-```
-
----
-
-## .env Reference
-
-`.env` is optional — the server runs fine without it. Only create one if you need to override the defaults.
-
-```env
-PORT=3000   # default: 3000
-```
-
----
-
-## Keep It Running
-
-`setup.sh` installs an auto-start service that launches TermTunnel on login and restarts it on crash.
-
-### Prevent your Mac from sleeping
-
-If your Mac sleeps, the server becomes unreachable over Tailscale. To disable sleep (display can still sleep):
-
-```bash
-sudo pmset -a sleep 0 disksleep 0
-```
-
-To restore defaults: `sudo pmset -a sleep 10 disksleep 10`. You can also set this in **System Settings → Energy**. Mac Minis idle at ~6–10W and are designed to run 24/7.
-
-### macOS (launchd)
-
-```bash
-launchctl list | grep termtunnel                               # check if running
-launchctl kickstart -k gui/$(id -u)/com.termtunnel.server     # restart
-launchctl unload ~/Library/LaunchAgents/com.termtunnel.server.plist  # stop
-launchctl load   ~/Library/LaunchAgents/com.termtunnel.server.plist  # start
-tail -f ~/.termtunnel/server.log                               # view logs
-```
-
-### Linux (systemd)
-
-```bash
-systemctl --user status termtunnel    # check if running
-systemctl --user restart termtunnel   # restart
-systemctl --user stop termtunnel      # stop
-systemctl --user start termtunnel     # start
-tail -f ~/.termtunnel/server.log      # view logs
-```
-
----
-
-## Updating
-
-To update, open a terminal session on the Mac and run:
-
-```bash
-cd ~/termtunnel
-bash update.sh
-```
-
-The script checks for new commits, shows what changed, asks for confirmation, pulls, and restarts. Your phone session reconnects automatically once the server is back up.
-
-You can also check for updates from your phone — tap **⚙** → **Check** next to the version number. It shows how many commits you're behind without applying anything.
-
----
+Running the service, updating, several Macs, Linux, WSL and troubleshooting are covered in [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 ## Development
 
 ```bash
-git clone https://github.com/abarros6/TermTunnel.git
-cd TermTunnel
 npm install
-node server.js         # start the server
+npm run dev      # server with restart on change, http://localhost:3000
+npm test         # Node's built-in test runner
+npm run bench    # connect, echo and throughput timings on a private tmux socket
 ```
 
-Open `http://localhost:3000` in a browser, or point your phone at your machine's local IP while on the same network.
+Edit files in `public/` and reload the browser. Add `?perf=1` to the URL for input timings in the console. Changes go through a pull request into `master`, squash merged.
 
-The frontend is `public/index.html` plus native ES modules under `public/js/` (imported by `public/app.js`). No build step. Edit and reload the browser. The server is `server.js` (ESM) plus `lib/`. Restart it to pick up changes.
-
-### Workflow
-
-1. Branch from `master`: `git checkout -b feature/my-thing`
-2. Push: `git push -u origin feature/my-thing`
-3. Open a PR against `master`
-4. Squash merge — keeping history clean
-5. Branch auto-deletes after merge
-
-**No direct pushes to `master`** — branch protection is on.
-
----
-
-## Porting to Other Operating Systems
-
-`server.js` is cross-platform. The setup script handles both macOS and Linux.
-
-### Linux
-
-```bash
-# Debian / Ubuntu
-sudo apt update && sudo apt install -y git nodejs npm tmux qrencode
-
-# Fedora / RHEL
-sudo dnf install -y git nodejs npm tmux qrencode
+```
+server.js        HTTP and WebSocket server
+lib/             tmux, pty bridge, access and origin checks, scrolling, flow control
+public/          the web app: index.html, style.css, js/ (native ES modules)
+test/            unit and integration tests
+scripts/         benchmark, icon generator, node-pty permission fix
+bin/termtunnel   command line helper
+docs/            architecture, operations, backlog
 ```
 
-Node.js from apt is often outdated — use [NodeSource](https://github.com/nodesource/distributions) or `nvm` for v18+.
+## Status and limitations
 
-Open firewall port:
+In personal daily use; development is paused as of December 2026. What is finished, what has not been checked on a real phone and what might come next are listed in [docs/BACKLOG.md](docs/BACKLOG.md).
 
-```bash
-sudo ufw allow 3000/tcp          # ufw (Ubuntu)
-sudo firewall-cmd --permanent --add-port=3000/tcp && sudo firewall-cmd --reload  # firewalld
-```
+- Built for iPhone. Android should work but is untested.
+- Needs a live connection; there is no offline mode.
+- No notifications: they would require HTTPS.
+- The drawn keyboard cannot give key feedback as immediately as the system keyboard. Native Keyboard mode is the alternative.
 
-Then just run `bash setup.sh` — it detects Linux, uses your package manager, and sets up a systemd user service.
+Platform constraints behind these are in [LIMITATIONS.md](LIMITATIONS.md).
 
-### Windows (WSL 2)
+## Authors
 
-Native Windows is not supported. Use **WSL 2**:
-
-1. `wsl --install` in PowerShell as Administrator, then restart
-2. Follow the Linux instructions above inside WSL
-3. Install **Tailscale for Windows** (native app) — it covers the WSL network
-4. Connect using the Windows machine's Tailscale IP
-
-> Auto-start in WSL requires extra configuration since WSL doesn't run systemd by default. Simplest workaround: start the server manually after each boot, or use Windows Task Scheduler to run `wsl -e bash -c "cd ~/termtunnel && node server.js"` on login.
-
-### Platform differences
-
-| Component | macOS | Linux |
-|---|---|---|
-| tmux install | `brew install tmux` | `apt install tmux` |
-| Node.js install | `brew install node` | NodeSource / nvm |
-| Firewall | `socketfilterfw` | `ufw` / `firewalld` |
-| Shell config | `~/.zshrc` | `~/.zshrc` or `~/.bashrc` |
-| Auto-start | launchd | systemd |
-
----
-
-## Security
-
-- **Tailscale** encrypts all traffic end-to-end (WireGuard) — no ports exposed to the public internet
-- **node-pty** spawns a local shell directly — no SSH, no Remote Login, no credentials over the wire
-- **.env is gitignored** — config is never committed
-
-If you ever need to expose TermTunnel outside Tailscale (not recommended), use HTTPS/WSS via Cloudflare Tunnel or ngrok.
-
----
-
-## Common Commands
-
-```bash
-# Status
-cd ~/termtunnel && bash status.sh                              # server status, URLs, sleep settings, tmux sessions
-
-# Server
-launchctl list com.termtunnel.server                          # check launchd service
-launchctl kickstart -k gui/$(id -u)/com.termtunnel.server     # restart
-tail -f ~/.termtunnel/server.log                              # view logs
-
-# Tailscale
-/Applications/Tailscale.app/Contents/MacOS/Tailscale ip -4   # get Tailscale IP
-
-# tmux
-tmux attach -t termtunnel               # attach from Mac Terminal
-tmux kill-session -t termtunnel         # kill session (fresh on next connect)
-tmux ls                                 # list all sessions
-
-# Update
-cd ~/termtunnel && bash update.sh
-
-# Power (always-on machines)
-pmset -g | grep -E '^ *(sleep|disksleep)'    # check sleep settings
-sudo pmset -a sleep 0 disksleep 0            # disable sleep
-```
-
----
-
-## Troubleshooting
-
-### Connection problems
-
-| Problem | Likely cause | Fix |
-|---|---|---|
-| Safari can't reach `100.x.x.x:3000` | Tailscale disconnected | Open Tailscale on Mac and iPhone — both must show green |
-| "Connection refused" on port 3000 | Server not running | `launchctl list \| grep termtunnel` — if missing: `launchctl load ~/Library/LaunchAgents/com.termtunnel.server.plist` |
-| Timeout / no response | Node.js blocked by firewall | Run `bash setup.sh` again, or allow Node in System Settings → Network → Firewall |
-| Tailscale connected but still can't reach server | Server crashed | `tail -f ~/.termtunnel/server.log`, then restart |
-
-### Terminal / display problems
-
-| Problem | Likely cause | Fix |
-|---|---|---|
-| `tmux: command not found` in session | tmux not in PATH | Re-run `bash setup.sh` |
-| Prompt still shows `user@hostname` | Existing session predates prompt config | `tmux kill-session -t termtunnel` then reconnect |
-| Green tmux status bar at bottom | tmux default | `echo 'set -g status off' >> ~/.tmux.conf` then reconnect |
-| Garbled / wrong size display | Terminal size mismatch | Rotate phone or adjust Font Size in ⚙ settings |
-
-### Auto-start problems
-
-| Problem | Likely cause | Fix |
-|---|---|---|
-| Server doesn't start after reboot | launchd plist not loaded | `launchctl load ~/Library/LaunchAgents/com.termtunnel.server.plist` |
-| launchd shows error status | Server crashed on start | `tail -f ~/.termtunnel/server.log` |
-| Server starts but immediately exits | Bad config or missing dependency | `tail -f ~/.termtunnel/server.log` to read the error |
+Built by Anthony Barros ([@abarros6](https://github.com/abarros6)) and Curtis Floras ([@Curtisflo](https://github.com/Curtisflo)).

@@ -12,6 +12,11 @@ TERMTUNNEL_ALLOWED_LOGINS=you@example.com
 
 Restart the service after changing `.env`: `launchctl kickstart -k gui/$(id -u)/com.termtunnel.server`.
 
+## What this does not cover
+- There is one trust level: whoever gets in has your shell, and can list and end sessions. There are no per-user accounts or passwords.
+- Traffic is plain HTTP and WebSocket. On the tailnet, Tailscale (WireGuard) encrypts it; on any other network it is readable. Do not forward the port or publish it through a tunnel.
+- Processes already running on the Mac can connect over loopback.
+
 ## Always on: browser request checks (`lib/origin.js`)
 A web page you visit can try to connect to TermTunnel from your own browser. Requests whose `Origin` does not match the `Host` are refused, and so are unfamiliar `Host` names (DNS rebinding). IP addresses, single-word machine names, `*.local` and `*.ts.net` work without setup. To use any other domain, set `TERMTUNNEL_ALLOWED_HOSTS=term.example.com` in `.env`.
 
@@ -31,7 +36,7 @@ URLs do not change: `http://<tailscale ip>:3000` and `http://<machine name>:3000
 - The macOS application firewall is a useful second layer but is off by default.
 
 ## Roll back
-Delete `.env` and restart the service. Behaviour returns to all interfaces with no check. A copy of the previous `server.js` is in `~/.termtunnel/backup/`, and git has the original.
+Delete the two lines from `.env` and restart the service. Behaviour returns to all interfaces with no check.
 
 ## Tests
-`npm test` (Node's built-in runner) covers the access rules with a stubbed lookup.
+`npm test` (Node's built-in runner) covers the access rules with a stubbed lookup, plus the origin and message checks and session name validation.
