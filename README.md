@@ -144,10 +144,6 @@ In personal daily use; development is paused as of December 2026. What is finish
 
 Platform constraints behind these are in [LIMITATIONS.md](LIMITATIONS.md).
 
-
-
-Built by Anthony Barros ([@abarros6](https://github.com/abarros6)) and Curtis Floras ([@Curtisflo](https://github.com/Curtisflo)).
-
 ## Contributing and license
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Released under the [MIT License](LICENSE), © 2026 Anthony Barros.
