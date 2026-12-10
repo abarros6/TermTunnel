@@ -50,8 +50,19 @@ function stopWaiting() {
   mode = 'lines';
 }
 
+// Asks for the history as text, for copying (null for full-screen apps).
+let wantText = null;
+export function fetchHistoryText() {
+  return new Promise((resolve) => {
+    wantText = resolve;
+    sendMsg({ type: 'history' });
+    setTimeout(() => { if (wantText === resolve) { wantText = null; resolve(null); } }, 1500);
+  });
+}
+
 // The server's answer to {type: 'history'}; text is null for full-screen apps.
 export function onHistory(text, rows) {
+  if (wantText) { const done = wantText; wantText = null; return done(text); }
   if (mode !== 'waiting') return;
   stopWaiting();
   if (text !== null && openHistory(text, rows, () => { swipe.stop(); mode = 'lines'; showButton(); })) {

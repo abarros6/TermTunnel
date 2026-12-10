@@ -199,6 +199,28 @@
 <!-- Back to bottom, shown while scrolled back -->
 <div id="scroll-bottom-btn">↓</div>
 
+<!-- Long-press menu, copy and paste sheets (js/clipboard.js) -->
+<div id="clip-menu">
+  <button id="clip-copy">Copy</button>
+  <button id="clip-paste">Paste</button>
+</div>
+<div id="copy-sheet" class="clip-sheet">
+  <div class="clip-bar">
+    <button id="copy-all">Copy all</button>
+    <span id="copy-note"></span>
+    <button id="copy-done">Done</button>
+  </div>
+  <pre id="copy-text"></pre>
+</div>
+<div id="paste-sheet" class="clip-sheet">
+  <div class="clip-bar">
+    <button id="paste-cancel">Cancel</button>
+    <span>Paste here, then Send</span>
+    <button id="paste-send">Send</button>
+  </div>
+  <textarea id="paste-box" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+</div>
+
 <!-- Settings Backdrop + Panel -->
 <div id="settings-backdrop"></div>
 <div id="settings-panel">

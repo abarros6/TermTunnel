@@ -154,7 +154,16 @@ fi
 
 # ── Step: npm dependencies ────────────────────────────────────────────────────
 next_step "Node dependencies"
-npm install --silent
+# On Linux node-pty is compiled from source.
+if [[ "$OS" == "linux" ]] && ! { command -v make && command -v g++ && command -v python3; } &>/dev/null; then
+  info "Installing build tools for node-pty…"
+  case "$PKG_MGR" in
+    apt)    pkg_install build-essential python3 ;;
+    dnf)    pkg_install gcc-c++ make python3 ;;
+    pacman) pkg_install base-devel python ;;
+  esac
+fi
+npm install --silent || fail "npm install failed. Fix the error above and run setup again."
 ok "npm packages installed"
 
 # The termtunnel command (status, url, logs, restart)
@@ -171,6 +180,13 @@ if [[ -f .env ]]; then
 else
   cp .env.example .env
   ok ".env created"
+fi
+
+# Limit access to the user's own Tailscale account, unless already configured.
+if bash scripts/configure-access.sh .env; then
+  ok "Access control configured"
+else
+  ERRORS+=("Access is not restricted. To limit it later: bash scripts/configure-access.sh, then restart (see SECURITY.md)")
 fi
 
 # Apply THEME_COLOR to manifest.json and regenerate icon if set
