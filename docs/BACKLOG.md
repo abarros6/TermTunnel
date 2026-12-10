@@ -89,6 +89,14 @@ Uses `"tui": "fullscreen"` here: alternate screen with SGR mouse, so swipes beco
 - Toolbar ⇧ then Return adds a new line without sending (checked against Claude Code: Esc Return).
 - Open: Esc twice, Shift+Tab and the new-line key unchecked on a phone; copying text.
 
+## Explore later
+Not planned: the app stays lightweight unless one of these gains is wanted.
+
+**HTTPS through `tailscale serve`**
+- Would allow: notifications (for example when Claude Code finishes or asks a question; iOS 16.4+, Home Screen app), one-tap copy and paste through the browser clipboard, and Android install prompts. Not offline use.
+- Costs: HTTPS certificates must be enabled in the Tailscale admin console, which puts the machine and tailnet names in public certificate logs. Another moving part to set up on each Mac. The new address means adding the Home Screen icon again, and saved settings start fresh.
+- Code needed: `lib/access.js` rejects proxied requests today and would have to trust Tailscale's identity header from loopback only (a security change, review carefully); `connection.js` assumes port 3000 when the URL has none; notifications also need a new package (`web-push`) and a service worker.
+
 ## Needs me
 - Copy and paste: touch and hold the terminal for about half a second; a Copy / Paste menu appears. Copy shows the history as text: select some and copy, and try Copy all. Paste: touch and hold in the box, choose Paste, then Send. Check both in the shell and in Claude Code.
 - Top blur: delete the Home Screen icon, add it again, and check the first terminal line is sharp.
