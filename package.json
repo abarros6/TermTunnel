@@ -16,5 +16,16 @@
     "express": "^4.19.2",
     "node-pty": "^1.1.0",
     "ws": "^8.17.1"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "private": true,
+  "author": "Anthony Barros",
+  "homepage": "https://github.com/abarros6/TermTunnel#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/abarros6/TermTunnel.git"
   }
 }

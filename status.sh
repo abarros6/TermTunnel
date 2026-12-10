@@ -53,7 +53,10 @@ echo "Access:"
 LOCAL_IP=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || echo "unavailable")
 TS_BIN=$(which tailscale 2>/dev/null || echo "/Applications/Tailscale.app/Contents/MacOS/Tailscale")
 TS_IP=$("$TS_BIN" ip -4 2>/dev/null | head -1 || echo "unavailable")
-echo "  Local:     http://${LOCAL_IP}:${PORT}"
+# With TERMTUNNEL_HOST set, the server is not listening on the local network.
+if ! grep -qE '^TERMTUNNEL_HOST=.' "$REPO_DIR/.env" 2>/dev/null; then
+  echo "  Local:     http://${LOCAL_IP}:${PORT}"
+fi
 echo "  Tailscale: http://${TS_IP}:${PORT}"
 echo "  Port:      ${PORT}"
 

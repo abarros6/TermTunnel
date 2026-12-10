@@ -39,7 +39,7 @@ sudo pmset -a sleep 0 disksleep 0
 cd ~/termtunnel && bash update.sh
 ```
 
-It lists the new commits, asks, pulls and restarts. If `package.json` changed, run `npm install` and restart again. The ⚙ panel's **Check** button says whether you are behind without changing anything.
+It lists the new commits, asks, pulls, installs dependencies if they changed, and restarts. The ⚙ panel's **Check** button says whether you are behind without changing anything.
 
 The service serves files straight from the checkout, so editing files there changes what your phone loads. Develop in a separate clone or worktree.
 
@@ -82,6 +82,21 @@ Set `THEME_COLOR=#102030` in `.env` and re-run `setup.sh` for a distinct icon. T
 ## Windows (WSL 2, untested)
 
 Native Windows is not supported. Inside WSL 2, follow the Linux steps, and connect from the phone to the Windows machine's Tailscale address. Expect to arrange start-at-boot and port forwarding yourself.
+
+## Uninstalling
+
+```bash
+# macOS
+launchctl unload ~/Library/LaunchAgents/com.termtunnel.server.plist
+rm ~/Library/LaunchAgents/com.termtunnel.server.plist
+# Linux
+systemctl --user disable --now termtunnel && rm ~/.config/systemd/user/termtunnel.service
+# both
+rm "$(command -v termtunnel)"
+rm -rf ~/.termtunnel
+```
+
+Then delete the cloned folder, remove the "TermTunnel — compact prompt" block from your shell's rc file and delete the Home Screen icon. Homebrew, Node.js, tmux and qrencode are left installed.
 
 ## Troubleshooting
 

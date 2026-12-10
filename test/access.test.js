@@ -4,12 +4,12 @@ import { createAccessGuard, normalizeAddr, parseAllowed, tailscaleWhois } from '
 
 const ME = 'me@example.com';
 const req = (remoteAddress, headers = {}) => ({ socket: { remoteAddress }, headers });
-const people = { '100.91.6.117': ME, '100.97.233.3': ME, '100.64.0.9': 'other@example.com', 'fd7a:115c:a1e0::9b01:e904': ME };
+const people = { '100.64.0.1': ME, '100.64.0.2': ME, '100.64.0.9': 'other@example.com', 'fd7a:115c:a1e0::1': ME };
 const stubWhois = () => { const calls = []; const fn = async (ip) => { calls.push(ip); return people[ip] ?? null; }; fn.calls = calls; return fn; };
 
 test('parseAllowed / normalizeAddr', () => {
   assert.deepEqual(parseAllowed(' Me@Example.com , b@c.d ,, '), ['me@example.com', 'b@c.d']);
-  assert.equal(normalizeAddr('::ffff:100.91.6.117'), '100.91.6.117');
+  assert.equal(normalizeAddr('::ffff:100.64.0.1'), '100.64.0.1');
   assert.equal(normalizeAddr(undefined), '');
 });
 
@@ -32,9 +32,9 @@ test('loopback requests that look relayed by a proxy are denied', async () => {
 
 test('tailnet devices owned by an allowed login are allowed, including IPv6 and v4-mapped', async () => {
   const g = createAccessGuard(ME.toUpperCase(), { whois: stubWhois() });
-  assert.equal((await g.check(req('100.91.6.117'))).ok, true);
-  assert.equal((await g.check(req('::ffff:100.97.233.3'))).ok, true);
-  assert.equal((await g.check(req('fd7a:115c:a1e0::9b01:e904'))).ok, true);
+  assert.equal((await g.check(req('100.64.0.1'))).ok, true);
+  assert.equal((await g.check(req('::ffff:100.64.0.2'))).ok, true);
+  assert.equal((await g.check(req('fd7a:115c:a1e0::1'))).ok, true);
 });
 
 test('tailnet devices owned by someone else, or unknown, or tagged are denied', async () => {
@@ -52,17 +52,17 @@ test('non-tailnet, non-loopback addresses (LAN, public) are denied without askin
 
 test('a failing or throwing lookup fails closed', async () => {
   const g1 = createAccessGuard(ME, { whois: async () => { throw new Error('boom'); } });
-  assert.equal((await g1.check(req('100.91.6.117'))).ok, false);
+  assert.equal((await g1.check(req('100.64.0.1'))).ok, false);
   const g2 = createAccessGuard(ME, { whois: async () => null });
-  assert.equal((await g2.check(req('100.91.6.117'))).ok, false);
+  assert.equal((await g2.check(req('100.64.0.1'))).ok, false);
 });
 
 test('lookups are cached, negative results only briefly', async () => {
   let t = 0; const w = stubWhois();
   const g = createAccessGuard(ME, { whois: w, ttlMs: 60_000, negativeTtlMs: 5_000, now: () => t });
-  await g.check(req('100.91.6.117')); await g.check(req('100.91.6.117'));
+  await g.check(req('100.64.0.1')); await g.check(req('100.64.0.1'));
   assert.equal(w.calls.length, 1);
-  t = 61_000; await g.check(req('100.91.6.117'));
+  t = 61_000; await g.check(req('100.64.0.1'));
   assert.equal(w.calls.length, 2);
   await g.check(req('100.100.0.1')); await g.check(req('100.100.0.1'));
   assert.equal(w.calls.filter((c) => c === '100.100.0.1').length, 1);
@@ -76,10 +76,10 @@ test('http middleware and ws verifyClient enforce the decision', async () => {
   const res = { status(c) { status = c; return this; }, type() { return this; }, send() {} };
   await g.http(req('192.168.2.56'), res, () => { nexted = true; });
   assert.equal(status, 403); assert.equal(nexted, false);
-  await g.http(req('100.91.6.117'), res, () => { nexted = true; });
+  await g.http(req('100.64.0.1'), res, () => { nexted = true; });
   assert.equal(nexted, true);
   const verdict = (r) => new Promise((resolve) => g.verifyClient({ req: r }, (ok) => resolve(ok)));
-  assert.equal(await verdict(req('100.91.6.117')), true);
+  assert.equal(await verdict(req('100.64.0.1')), true);
   assert.equal(await verdict(req('192.168.2.56')), false);
 });
 

@@ -42,7 +42,7 @@ Built for iPhone; Android is untested. **Development is paused (December 2026).*
 - **public/sw.js** — Unregister stub. Replaces a previous caching service worker. Clears all caches from old installs and unregisters itself. Does nothing for new installs.
 - **setup.sh** — One-shot setup script for new machines. Installs Xcode CLI tools, Homebrew, Node.js, tmux, npm deps, launchd service. Prints connection info at the end.
 - **.env** — Optional per-machine config, gitignored: `PORT`, `TERMTUNNEL_HOST`, `TERMTUNNEL_ALLOWED_LOGINS`, `TERMTUNNEL_ALLOWED_HOSTS`, `TAILSCALE_BIN`, `THEME_COLOR`.
-- **test/**, **scripts/**, **bin/termtunnel** — `npm test`; `npm run bench`, icon generator and the node-pty permission fix; the command line helper.
+- **test/**, **scripts/**, **bin/termtunnel** — `npm test`; `npm run bench`, icon generator, access setup (`configure-access.sh`, run by `setup.sh`) and the node-pty permission fix; the command line helper.
 - **LIMITATIONS.md** — Reference doc covering iOS/Android PWA capabilities and restrictions.
 
 ## Message Protocol (WebSocket)
@@ -110,7 +110,7 @@ tmux kill-session -t termtunnel                               # kill session (ne
 
 ## Things to Know
 
-- The frontend stores connection config (host, port) in `localStorage` and auto-connects on load if config exists.
+- The frontend stores the last session name in `localStorage` and preselects it on the connect screen.
 - Auto-reconnect uses exponential backoff (1s → 15s cap, max 5 attempts), controlled by a settings toggle.
 - When the app returns to foreground (`visibilitychange`), if the WebSocket is dead and the user was previously connected, it immediately reconnects without showing the overlay.
 - The **floating status pill** (top-right) shows connection state and opens the settings panel. It hides when the keyboard is open.
@@ -128,5 +128,5 @@ tmux kill-session -t termtunnel                               # kill session (ne
 - **Branch from `master`:** `git checkout -b feature/my-thing`
 - **Push & PR:** `git push -u origin feature/my-thing`, then open a PR
 - **Squash merge to `master`:** keeping history clean
-- **No direct pushes to `master`** — a team convention; GitHub does not enforce it
-- **Both devs use Claude Code** — keep this CLAUDE.md accurate when making changes
+- **No direct pushes to `master`** — a convention; GitHub does not enforce it
+- Keep this CLAUDE.md accurate when making changes

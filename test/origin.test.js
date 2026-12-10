@@ -6,7 +6,7 @@ const check = createOriginCheck('term.example.com');
 const ok = (host, origin) => check.isAllowed({ headers: { host, origin } });
 
 test('same-origin and origin-less requests on trusted hosts are allowed', () => {
-  for (const h of ['100.97.233.3:3000', '127.0.0.1:3000', '[::1]:3000', 'localhost:3000', 'mymac:3000', 'mymac.local:3000', 'mymac.tail1.ts.net', 'term.example.com']) {
+  for (const h of ['100.64.0.2:3000', '127.0.0.1:3000', '[::1]:3000', 'localhost:3000', 'mymac:3000', 'mymac.local:3000', 'mymac.tail1.ts.net', 'term.example.com']) {
     assert.equal(ok(h), true, h);
     assert.equal(ok(h, `http://${h}`), true, h);
   }
@@ -14,8 +14,8 @@ test('same-origin and origin-less requests on trusted hosts are allowed', () => 
 });
 
 test('cross-site origins are rejected', () => {
-  for (const origin of ['https://evil.example', 'null', 'http://100.97.233.3:8080', '']) {
-    assert.equal(ok('100.97.233.3:3000', origin), false, origin);
+  for (const origin of ['https://evil.example', 'null', 'http://100.64.0.2:8080', '']) {
+    assert.equal(ok('100.64.0.2:3000', origin), false, origin);
   }
 });
 

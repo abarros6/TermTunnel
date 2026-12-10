@@ -28,7 +28,13 @@ fi
 
 echo ""
 echo "Pulling…"
+OLD=$(git rev-parse HEAD)
 git pull --quiet
+
+if ! git diff --quiet "$OLD" HEAD -- package.json package-lock.json; then
+  echo "Installing dependencies…"
+  npm install --silent --no-audit --no-fund
+fi
 
 echo "Restarting server…"
 case "$(uname)" in

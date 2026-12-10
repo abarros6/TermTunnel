@@ -25,9 +25,8 @@ Development is paused. The app is in daily personal use.
 - **Network:** on cellular, run `yes` and press Ctrl-C; switch between Wi-Fi and cellular and return.
 
 ## Open decisions
-- **License:** the public repository has none, so others may read the code but have no permission to reuse it.
 - **Native Keyboard as the default?** Waits on the latency and keyboard checks.
-- **Secure by default:** bind to loopback and Tailscale unless told otherwise. It would change behaviour for existing installs.
+- **Secure by default in the server itself:** `setup.sh` now offers restricted access, but `node server.js` with no `.env` still listens everywhere. Changing that would affect existing installs.
 - **Confirm before × ends a session?**
 - **Bundle xterm.js and the font** instead of loading them from CDNs, and try the WebGL renderer. Needs new npm packages: `@xterm/xterm@5.5.0`, `@xterm/addon-fit@0.10.0`, `@fontsource/jetbrains-mono`, `@xterm/addon-webgl@0.18.0`.
 
@@ -56,9 +55,7 @@ Not planned.
 - The history snapshot does not update while open, and wide characters may not line up exactly.
 - Peer discovery (`/api/peers`) has no user interface, and finds nothing under launchd.
 - Unused code: tmux keybinds are detected and sent to the client, but no control uses them (`data-tmux-cmd`); `getKeybinds`, `wasEverConnected` and `focusNativeInput` have no callers.
-- The first line the terminal prints still says "WebSocket SSH Bridge"; SSH was removed early on.
-- `update.sh` does not run `npm install`.
-- A first run of `setup.sh` on a clean machine has not been tested since the `termtunnel` command step was added.
+- A first run of `setup.sh` on a clean machine has not been tested since the `termtunnel` command, access question and Linux build tool steps were added.
 - Code health: `keyboard.js` is large, some modules import each other, and there is no type checking.
 
 ## Measurements

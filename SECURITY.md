@@ -1,6 +1,6 @@
 # Securing TermTunnel
 
-TermTunnel gives out a shell, and by default it listens on **every network interface with no login**, relying on Tailscale for protection. That only holds if nothing else can reach the port. On a machine on a home or office network, anyone on that LAN can also reach it. Two opt-in settings fix this. Put them in `.env` (gitignored); both default to the old behaviour when unset.
+TermTunnel gives out a shell, and unless configured it listens on **every network interface with no login**, relying on Tailscale for protection. That only holds if nothing else can reach the port. On a machine on a home or office network, anyone on that LAN can also reach it. Two settings fix this. `setup.sh` offers to add them for you; on an existing install run `bash scripts/configure-access.sh` and restart. Or put them in `.env` (gitignored) by hand:
 
 ```
 # Bind only to loopback and this machine's Tailscale addresses (not the LAN).
@@ -32,7 +32,7 @@ URLs do not change: `http://<tailscale ip>:3000` and `http://<machine name>:3000
 - **The Tailscale CLI hangs when `TERM` is unset**, which is the case under launchd. `lib/access.js` sets `TERM=dumb` for its lookups. If you replace the lookup, keep a timeout.
 - **`tailscale serve` is not a drop-in alternative**: it only answers for hostnames, so `http://100.x.y.z:3000` (what `setup.sh` tells you to use) returns 404 behind it.
 - **After a reboot** the Tailscale address may not exist yet; the server keeps retrying every 5s and serves on loopback meanwhile.
-- `/api/peers` shells out to a `tailscale` binary on PATH, which launchd does not have, so peer discovery returns an empty list under launchd. This is unrelated to the access check. Set `TAILSCALE_BIN` for the check if the app is installed elsewhere.
+- `/api/peers` shells out to a `tailscale` binary on PATH, which launchd does not have, so peer discovery returns an empty list under launchd. This is unrelated to the access check. The check uses the macOS app's command line, or `tailscale` from PATH; set `TAILSCALE_BIN` if it is elsewhere.
 - The macOS application firewall is a useful second layer but is off by default.
 
 ## Roll back

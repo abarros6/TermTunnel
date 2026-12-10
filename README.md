@@ -1,6 +1,15 @@
 # TermTunnel
 
+[![test](https://github.com/abarros6/TermTunnel/actions/workflows/test.yml/badge.svg)](https://github.com/abarros6/TermTunnel/actions/workflows/test.yml)
+[![MIT license](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+
 Your Mac's terminal on your phone. A Home Screen web app with its own terminal keyboard, sessions that survive app switching and network changes, and no cloud service in between: your phone talks to your Mac over your private [Tailscale](https://tailscale.com) network.
+
+<p align="center">
+  <img src="docs/images/keyboard.png" width="260" alt="A terminal with TermTunnel's keyboard and toolbar open">
+  <img src="docs/images/terminal.png" width="260" alt="Full-screen terminal output">
+  <img src="docs/images/copy-paste.png" width="260" alt="The copy and paste menu after a long press">
+</p>
 
 ```
 iPhone (web app + xterm.js) ⇄ WebSocket over Tailscale ⇄ Node.js ⇄ node-pty ⇄ tmux ⇄ your shell
@@ -16,7 +25,7 @@ No build step, no framework, four runtime dependencies (`express`, `ws`, `node-p
 - **Swipe between sessions** — swipe sideways on the terminal.
 - **Copy and paste** — touch and hold the terminal.
 - **Reconnects by itself** — a heartbeat spots dead sockets that never report closing.
-- **Access control** — optionally bind to Tailscale only and allow only your own Tailscale login.
+- **Access control** — setup offers to listen on Tailscale only and admit just your own Tailscale account.
 
 ## Engineering notes
 
@@ -35,21 +44,39 @@ More detail is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Quick start
 
-You need a Mac (macOS 12 or later), an iPhone and a free [Tailscale](https://tailscale.com) account. Linux is also handled by the setup script but has had much less use.
+**You need:** a Mac (macOS 12 or later), an iPhone and a free [Tailscale](https://tailscale.com) account. Linux is handled by the same script but has had much less real use.
 
-1. **Install Tailscale** on the Mac and the iPhone and sign both into the same account.
-2. **On the Mac:**
+**1. Install Tailscale** on both the Mac and the iPhone, and sign them into the same account.
 
-   ```bash
-   git clone https://github.com/abarros6/TermTunnel.git ~/termtunnel
-   cd ~/termtunnel
-   bash setup.sh
-   ```
+**2. Run setup on the Mac:**
 
-   The script installs what is missing (Xcode command line tools, Homebrew, Node.js 18+, tmux, qrencode), adds a compact shell prompt for TermTunnel sessions, and starts a background service that comes back after a reboot or crash. It asks for your password for the firewall step. If it stops to install the Xcode tools, run it again afterwards.
-3. **On the iPhone**, scan the QR code it prints (or open `http://<tailscale ip>:3000` in Safari), pick or name a session and tap **CONNECT**.
-4. **Share → Add to Home Screen** for a full-screen app.
-5. **Lock down access** — by default the server listens on every network interface with no login. Follow [SECURITY.md](SECURITY.md); it takes two lines in `.env`.
+```bash
+git clone https://github.com/abarros6/TermTunnel.git ~/termtunnel
+cd ~/termtunnel
+bash setup.sh
+```
+
+When it asks `Only allow devices signed in to Tailscale as …?`, press Return. The server then listens only on Tailscale and the Mac itself, and refuses other accounts.
+
+**3. On the iPhone**, scan the QR code that setup prints, pick or name a session and tap **CONNECT**. Then **Share → Add to Home Screen** for a full-screen app.
+
+<details>
+<summary>What setup changes on your machine</summary>
+
+- Installs what is missing: Xcode command line tools, Homebrew, Node.js 18+, tmux and qrencode (on Linux, packages from your package manager).
+- Runs `npm install` and adds a `termtunnel` command to your PATH.
+- Creates `.env`, including the access settings if you accept them.
+- Allows Node.js through the macOS firewall (this is why it asks for your password).
+- Adds a few lines to `~/.zshrc` or `~/.bashrc` for a shorter prompt inside TermTunnel.
+- Installs a background service (launchd or systemd) that starts at login and restarts after a crash.
+
+If it stops to install the Xcode tools, run it again once they finish.
+</details>
+
+**Update** with `bash update.sh`. **Remove** with the steps in [docs/OPERATIONS.md](docs/OPERATIONS.md#uninstalling).
+
+> [!IMPORTANT]
+> TermTunnel hands out a shell. If you skip the access question, or run `node server.js` yourself without those settings, it listens on every network interface with no login. See [SECURITY.md](SECURITY.md).
 
 ## Using it
 
@@ -103,7 +130,7 @@ public/          the web app: index.html, style.css, js/ (native ES modules)
 test/            unit and integration tests
 scripts/         benchmark, icon generator, node-pty permission fix
 bin/termtunnel   command line helper
-docs/            architecture, operations, backlog
+docs/            architecture, operations, backlog, screenshots
 ```
 
 ## Status and limitations
@@ -117,6 +144,10 @@ In personal daily use; development is paused as of December 2026. What is finish
 
 Platform constraints behind these are in [LIMITATIONS.md](LIMITATIONS.md).
 
-## Authors
+
 
 Built by Anthony Barros ([@abarros6](https://github.com/abarros6)) and Curtis Floras ([@Curtisflo](https://github.com/Curtisflo)).
+
+## Contributing and license
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Released under the [MIT License](LICENSE), © 2026 Anthony Barros.
